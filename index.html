@@ -161,7 +161,9 @@ select.sel{height:38px;border-radius:10px;border:1px solid var(--line);backgroun
 #toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(16px + env(safe-area-inset-top,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;box-shadow:var(--shadow);max-width:calc(100% - 32px);text-align:center}
 #ctx{position:fixed;z-index:15;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;min-width:180px}
 /* ---------- features ---------- */
-#pills{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));inset-inline-start:max(12px,env(safe-area-inset-left,0px));z-index:12;display:flex;flex-direction:column;gap:8px;align-items:flex-start;pointer-events:none}
+.pill.pz{color:var(--muted)}
+.pill.pbtn{width:34px;padding:0;justify-content:center}
+#pills{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));flex-direction:row!important;inset-inline-start:max(12px,env(safe-area-inset-left,0px));z-index:12;display:flex;flex-direction:column;gap:8px;align-items:flex-start;pointer-events:none}
 body:has(#editor:not([hidden])) #pills{bottom:auto;top:calc(62px + env(safe-area-inset-top,0px))}
 .pill{pointer-events:auto;height:34px;padding:0 12px;border-radius:17px;background:var(--surface);color:var(--fg);border:1px solid var(--line);box-shadow:var(--shadow);display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-variant-numeric:tabular-nums;font-weight:600}
 .pill.brk{color:#2e9d48}
@@ -1059,14 +1061,14 @@ Object.assign(STR.ar,{rec:'تسجيل صوت',recStop:'إيقاف التسجيل
  playHint:'بأداة التحريك ✋ اضغط على أي كتابة تسمع اللي انقال وقتها. الكتابة اللي بعد اللحظة الحالية تظهر باهتة.',play:'تشغيل / إيقاف مؤقت',back10:'رجوع ١٠ ثواني',fwd10:'تقديم ١٠ ثواني',close:'إغلاق',
  study:'مراجعة البطاقات',studyNone:'ما فيه أشرطة مراجعة. غطِّ الإجابات بأداة الشريط أول.',reveal:'اكشف',again:'ما عرفتها',good:'عرفتها',easy:'سهلة',studyDone:'خلصت المراجعة: عرفت {a} من {b}',studyEnd:'إنهاء المراجعة',
  marks:'العلامات',addMark:'احفظ هذا المكان',markName:'اسم العلامة (اختياري)',marksNone:'ما فيه علامات. احفظ أي مكان في الدفتر وارجع له بضغطة.',
- timer:'مؤقت المذاكرة',timerFocus:'تركيز',timerBreak:'استراحة',timerStop:'إيقاف المؤقت',timerDoneFocus:'خلص وقت التركيز، خذ استراحة {n} دقائق',timerDoneBreak:'خلصت الاستراحة، يلا نكمل',min:'{n} دقيقة',timerHint:'بعد كل جلسة تركيز تبدأ استراحة تلقائياً، والمؤقت يكمل حتى لو طلعت من الدفتر.',
+ timer:'مؤقت المذاكرة',timerFocus:'تركيز',timerBreak:'استراحة',timerStop:'إنهاء المؤقت',timerPause:'إيقاف مؤقت',timerResume:'استكمال',timerPaused:'متوقف',timerDoneFocus:'خلص وقت التركيز، خذ استراحة {n} دقائق',timerDoneBreak:'خلصت الاستراحة، يلا نكمل',min:'{n} دقيقة',timerHint:'بعد كل جلسة تركيز تبدأ استراحة تلقائياً، والمؤقت يكمل حتى لو طلعت من الدفتر.',
  focus:'ملء الشاشة',exitFocus:'خروج من ملء الشاشة',copyClip:'نسخ (تقدر تلصقه في أي دفتر)',paste:'لصق',copied:'تم النسخ',pasted:'تم اللصق',
  pin:'تثبيت في الأعلى',unpin:'إلغاء التثبيت',sortRecent:'الأحدث',sortName:'الاسم',margin:'بهامش',music:'نوتة',iso:'متساوية',tools:'أدوات'});
 Object.assign(STR.en,{rec:'Record audio',recStop:'Stop recording',recordings:'Recordings',recNone:'No recordings in this notebook.',recNoMic:'Could not access the microphone. Allow it in the browser.',recUnsupported:'This browser cannot record audio.',recSaved:'Recording saved',recN:'Recording {n}',recDel:'Delete recording',recDelQ:'This recording will be deleted for good. Your ink stays.',recBusy:'Stop the recording first',
  playHint:'With the Pan tool ✋ tap any ink to hear what was said at that moment. Ink written after the playhead is faded.',play:'Play / pause',back10:'Back 10 seconds',fwd10:'Forward 10 seconds',close:'Close',
  study:'Review cards',studyNone:'No study tapes yet. Cover answers with the tape tool first.',reveal:'Reveal',again:'Missed',good:'Got it',easy:'Easy',studyDone:'Review done: {a} of {b} correct',studyEnd:'End review',
  marks:'Bookmarks',addMark:'Bookmark this spot',markName:'Bookmark name (optional)',marksNone:'No bookmarks yet. Save any spot and jump back with one tap.',
- timer:'Study timer',timerFocus:'Focus',timerBreak:'Break',timerStop:'Stop timer',timerDoneFocus:'Focus time is up. Take a {n} minute break',timerDoneBreak:'Break is over, back to work',min:'{n} min',timerHint:'A break starts automatically after each focus session, and the timer keeps running outside the notebook.',
+ timer:'Study timer',timerFocus:'Focus',timerBreak:'Break',timerStop:'End timer',timerPause:'Pause',timerResume:'Resume',timerPaused:'Paused',timerDoneFocus:'Focus time is up. Take a {n} minute break',timerDoneBreak:'Break is over, back to work',min:'{n} min',timerHint:'A break starts automatically after each focus session, and the timer keeps running outside the notebook.',
  focus:'Full screen',exitFocus:'Exit full screen',copyClip:'Copy (paste into any notebook)',paste:'Paste',copied:'Copied',pasted:'Pasted',
  pin:'Pin to top',unpin:'Unpin',sortRecent:'Recent',sortName:'Name',margin:'Margin',music:'Music',iso:'Isometric',tools:'Tools'});
 Object.assign(ICON,{clip:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
@@ -1168,19 +1170,24 @@ function marksModal(){const body=document.createElement('div');body.style.cssTex
  ab.onclick=doAdd;inp.addEventListener('keydown',e=>{if(e.key==='Enter')doAdd();e.stopPropagation()});add.append(inp,ab);draw();body.append(add,list);modal(t('marks'),body,[[t('close'),'ghost']])}
 
 /* ---------- study timer (pomodoro) ---------- */
-let timer=null;
-function timerStart(m){timerStop();timer={mode:'focus',end:Date.now()+m*60e3,focusMin:m,breakMin:m>=45?10:5};renderPills()}
-function timerStop(){timer=null;renderPills()}
-function timerTick(){if(!timer)return;if(timer.end-Date.now()<=0){chime();try{navigator.vibrate&&navigator.vibrate([120,80,120])}catch(_){}
-  if(timer.mode==='focus'){toast(t('timerDoneFocus',{n:timer.breakMin}),6000);timer.mode='break';timer.end=Date.now()+timer.breakMin*60e3}else{toast(t('timerDoneBreak'),6000);timer.mode='focus';timer.end=Date.now()+timer.focusMin*60e3}}renderPills()}
+let timer=LS.get('timer',null);
+const timerSave=()=>LS.set('timer',timer);
+function timerStart(m){timer={mode:'focus',end:Date.now()+m*60e3,focusMin:m,breakMin:m>=45?10:5,left:null};timerSave();renderPills()}
+function timerStop(){timer=null;timerSave();renderPills()}
+function timerPause(){if(!timer||timer.left!=null)return;timer.left=Math.max(0,timer.end-Date.now());timerSave();renderPills()}
+function timerResume(){if(!timer||timer.left==null)return;timer.end=Date.now()+timer.left;timer.left=null;timerSave();renderPills()}
+const timerLeft=()=>timer?(timer.left!=null?timer.left:Math.max(0,timer.end-Date.now())):0;
+function timerTick(){if(!timer)return;if(timer.left==null&&timer.end-Date.now()<=0){chime();try{navigator.vibrate&&navigator.vibrate([120,80,120])}catch(_){}
+  if(timer.mode==='focus'){toast(t('timerDoneFocus',{n:timer.breakMin}),6000);timer.mode='break';timer.end=Date.now()+timer.breakMin*60e3}else{toast(t('timerDoneBreak'),6000);timer.mode='focus';timer.end=Date.now()+timer.focusMin*60e3}timerSave()}renderPills()}
 function chime(){try{const AC=window.AudioContext||window.webkitAudioContext;const ac=chime.ac||(chime.ac=new AC());const now=ac.currentTime;
  [660,880,990].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),d=i*.18;o.frequency.value=f;g.gain.setValueAtTime(.0001,now+d);g.gain.exponentialRampToValueAtTime(.2,now+d+.02);g.gain.exponentialRampToValueAtTime(.0001,now+d+.35);o.connect(g).connect(ac.destination);o.start(now+d);o.stop(now+d+.4)})}catch(e){}}
 function timerModal(){const body=document.createElement('div');body.style.cssText='display:flex;flex-direction:column;gap:12px';
  body.append(chips([25,45,60].map(n=>[n,t('min',{n})]),timer&&timer.focusMin,v=>{try{chime.ac||(chime.ac=new(window.AudioContext||window.webkitAudioContext)())}catch(e){}timerStart(v);$('#modalBack').hidden=true}),hint('timerHint'));
- const acts=[[t('close'),'ghost']];if(timer)acts.unshift([t('timerStop'),'dangerbtn',timerStop]);modal(t('timer'),body,acts)}
+ const acts=[[t('close'),'ghost']];if(timer){acts.unshift([t('timerStop'),'dangerbtn',timerStop]);acts.splice(1,0,timer.left!=null?[t('timerResume'),'primary',timerResume]:[t('timerPause'),'ghost',timerPause])}modal(t('timer'),body,acts)}
 function renderPills(){let el=$('#pills');if(!el){el=document.createElement('div');el.id='pills';document.body.appendChild(el)}el.innerHTML='';
  if(recState){const b=document.createElement('button');b.className='pill';b.innerHTML='<span class="rdot"></span>';b.append(fmtT(performance.now()-recState.t0));b.title=t('recStop');b.setAttribute('aria-label',t('recStop'));b.onclick=recStop;el.appendChild(b)}
- if(timer){const b=document.createElement('button');b.className='pill'+(timer.mode==='break'?' brk':'');b.innerHTML=svg(ICON.timer,'i mini');b.append((timer.mode==='focus'?t('timerFocus'):t('timerBreak'))+' '+fmtT(Math.max(0,timer.end-Date.now())));b.title=t('timer');b.onclick=timerModal;el.appendChild(b)}}
+ if(timer){const b=document.createElement('button');const pz=timer.left!=null;b.className='pill'+(timer.mode==='break'?' brk':'')+(pz?' pz':'');b.innerHTML=svg(pz?ICON.pause:ICON.timer,'i mini');b.append((pz?t('timerPaused'):timer.mode==='focus'?t('timerFocus'):t('timerBreak'))+' '+fmtT(timerLeft()));b.title=t('timer');b.onclick=timerModal;el.appendChild(b);
+  const c=document.createElement('button');c.className='pill pbtn';c.innerHTML=svg(pz?ICON.play:ICON.pause,'i mini');c.title=t(pz?'timerResume':'timerPause');c.setAttribute('aria-label',c.title);c.onclick=pz?timerResume:timerPause;el.appendChild(c)}}
 setInterval(()=>{if(timer)timerTick();else if(recState)renderPills()},1000);
 
 /* ---------- focus mode, clipboard ---------- */
