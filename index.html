@@ -279,7 +279,7 @@ tapeHint:'اسحب فوق تعريف أو إجابة لتغطيتها، ثم ا�
 laserHint:'للشرح والعرض: يختفي الأثر تلقائياً.',
 insImage:'صورة',insPdf:'ملف PDF',insSticky:'ملاحظة لاصقة',
 paper:'الورقة',blank:'فارغة',lines:'مسطّرة',grid:'مربعات',dots:'نقاط',paperColor:'لون الورق',white:'أبيض',warm:'دافئ',dark:'داكن',
-exportPng:'تصدير صورة PNG',exportPdf:'تصدير PDF',print:'طباعة',prWhat:'وش تبي تطبع؟',prAll:'الدفتر كامل',prPdf:'صفحات PDF فقط',prView:'الجزء الظاهر على الشاشة',prReady:'جاهز: {n} صفحة',prPdfBtn:'حفظ PDF / مشاركة',prHint:'اضغط «طباعة» تفتح نافذة الطباعة، أو احفظه PDF.',prHintIOS:'على الآيباد والآيفون: إذا ما فتحت نافذة الطباعة، اضغط «حفظ PDF / مشاركة» واختر «طباعة» من قائمة المشاركة.',backup:'حفظ نسخة احتياطية',penOnly:'الكتابة بالقلم فقط (تجاهل كف اليد)',penOnlyHint:'يتفعل تلقائياً أول ما تكتب بالقلم. الأصابع تحرّك وتكبّر.',
+exportPng:'تصدير صورة PNG',exportPdf:'تصدير PDF',print:'طباعة',prWhat:'وش تبي تطبع؟',prAll:'الدفتر كامل',prPdf:'صفحات PDF فقط',prView:'الجزء الظاهر على الشاشة',prReady:'جاهز: {n} صفحة',prPdfBtn:'حفظ PDF / مشاركة',prHint:'اضغط «طباعة» تفتح نافذة الطباعة، أو احفظه PDF.',prHintMobile:'أوضح طباعة: اضغط «حفظ PDF / مشاركة» واختر «طباعة» من قائمة المشاركة، الخط يطلع حاد مثل الأصل.',backup:'حفظ نسخة احتياطية',penOnly:'الكتابة بالقلم فقط (تجاهل كف اليد)',penOnlyHint:'يتفعل تلقائياً أول ما تكتب بالقلم. الأصابع تحرّك وتكبّر.',
 langName:'English',delete:'حذف',duplicate:'نسخ',front:'للأمام',toBack:'للخلف',edit:'تعديل',recolor:'تغيير اللون',
 rename:'إعادة تسمية',renameTitle:'اسم الدفتر',deleteTitle:'حذف الدفتر؟',deleteBody:'سيُحذف "{n}" نهائياً من هذا الجهاز.',cancel:'إلغاء',create:'إنشاء',save:'حفظ',
 newTitle:'دفتر جديد',nameLbl:'الاسم',defaultName:'دفتر جديد',
@@ -298,7 +298,7 @@ tapeHint:'Drag over a definition or answer to cover it, then tap the tape to rev
 laserHint:'For explaining: the trail fades by itself.',
 insImage:'Image',insPdf:'PDF file',insSticky:'Sticky note',
 paper:'Paper',blank:'Blank',lines:'Lined',grid:'Grid',dots:'Dots',paperColor:'Paper color',white:'White',warm:'Warm',dark:'Dark',
-exportPng:'Export PNG image',exportPdf:'Export PDF',print:'Print',prWhat:'What to print',prAll:'Whole notebook',prPdf:'PDF pages only',prView:'What is on screen',prReady:'Ready: {n} pages',prPdfBtn:'Save PDF / Share',prHint:'Tap Print to open the print dialog, or save it as a PDF.',prHintIOS:'On iPad and iPhone: if the print dialog does not open, tap Save PDF / Share and choose Print from the share sheet.',backup:'Save backup',penOnly:'Pen only (palm rejection)',penOnlyHint:'Turns on by itself once you write with a stylus. Fingers pan and zoom.',
+exportPng:'Export PNG image',exportPdf:'Export PDF',print:'Print',prWhat:'What to print',prAll:'Whole notebook',prPdf:'PDF pages only',prView:'What is on screen',prReady:'Ready: {n} pages',prPdfBtn:'Save PDF / Share',prHint:'Tap Print to open the print dialog, or save it as a PDF.',prHintMobile:'Sharpest print: tap Save PDF / Share and choose Print from the share sheet. Ink stays crisp like the original.',backup:'Save backup',penOnly:'Pen only (palm rejection)',penOnlyHint:'Turns on by itself once you write with a stylus. Fingers pan and zoom.',
 langName:'العربية',delete:'Delete',duplicate:'Duplicate',front:'Bring forward',toBack:'Send back',edit:'Edit',recolor:'Color',
 rename:'Rename',renameTitle:'Notebook name',deleteTitle:'Delete notebook?',deleteBody:'"{n}" will be removed from this device for good.',cancel:'Cancel',create:'Create',save:'Save',
 newTitle:'New notebook',nameLbl:'Name',defaultName:'New notebook',
@@ -853,47 +853,93 @@ async function exportPdf(){const bb=unionBox(board.objs);if(!bb){toast(t('emptyB
   if(pages.length){for(let i=0;i<pages.length;i++){const p=pages[i];toast(t('pdfLoading',{a:i+1,b:pages.length}),0);const region={x:p.x,y:p.y,w:p.w,h:p.h};await preload(board.objs,2,region);add(region,2,p.w,p.h);await new Promise(r=>setTimeout(r,0))}}
   else{const m=40,b={x:bb.x-m,y:bb.y-m,w:bb.w+2*m,h:bb.h+2*m};const k=Math.min(1,1400/Math.max(b.w,b.h)),sc=Math.min(2,4096/Math.max(b.w,b.h));pinFull=true;await preload(board.objs,sc);add(b,sc,b.w*k,b.h*k)}
   hideToast();await offerFile(fname('pdf'),doc.output('blob'))}catch(e){console.error(e);toast(t('exportFail'))}finally{pinFull=false;evict()}}
-/* ---------- printing: prepare pages first, then print on the user's tap (iOS needs the gesture) ---------- */
-const A4=1.4142;
-function printRegions(mode){const pages=board.objs.filter(o=>o.t==='image'&&o.pdf).sort((a,b)=>a.y-b.y||a.x-b.x),out=[];
- const tile=b=>{if(b.w>b.h*1.15||b.h<=b.w*A4){out.push(b);return}const ph=b.w*A4;for(let y=b.y;y<b.y+b.h-1;y+=ph)out.push({x:b.x,y,w:b.w,h:Math.min(ph,b.y+b.h-y)})};
- const pad=b=>{const m=30;return{x:b.x-m,y:b.y-m,w:b.w+2*m,h:b.h+2*m}};
- if(mode==='view'){const v=V();out.push({x:v.x,y:v.y,w:W/v.z,h:H/v.z});return out}
- for(const p of pages)out.push({x:p.x,y:p.y,w:p.w,h:p.h});
- if(mode==='pdf')return out;
+/* ---------- printing & PDF: vector ink, original PDF pages kept as-is, smart page breaks ---------- */
+const A4W=595.28,A4H=841.89,A4=A4H/A4W,PMARGIN=28,PDFLIB='https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+const isIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isMobile=()=>isIOS()||/Android|Mobile|HarmonyOS|HuaweiBrowser/i.test(navigator.userAgent);
+function printPlan(mode){const pages=board.objs.filter(o=>o.t==='image'&&o.pdf).sort((a,b)=>a.y-b.y||a.x-b.x),plan=[];
+ if(mode==='view'){const v=V();plan.push({r:{x:v.x,y:v.y,w:W/v.z,h:H/v.z},land:W>H});return plan}
+ for(const p of pages)plan.push({r:{x:p.x,y:p.y,w:p.w,h:p.h},pdf:p});if(mode==='pdf')return plan;
  const inPage=o=>{if(o.t==='image'&&o.pdf)return true;const b=bbox(o),cx=b.x+b.w/2,cy=b.y+b.h/2;return pages.some(p=>cx>=p.x&&cx<=p.x+p.w&&cy>=p.y&&cy<=p.y+p.h)};
- const rest=board.objs.filter(o=>!inPage(o));const bb=unionBox(rest);if(bb)tile(pad(bb));return out}
-async function renderPrintPages(mode,onStep){const regs=printRegions(mode),res=[];pinFull=true;
- try{for(let i=0;i<regs.length;i++){onStep&&onStep(i+1,regs.length);const r=regs[i],sc=Math.min(2.5,2200/Math.max(r.w,r.h));await preload(board.objs,sc,r);
-  const c=renderRegion(r,sc);const bl=await toBlob(c,'image/jpeg',.92);res.push({blob:bl,w:c.width,h:c.height,url:URL.createObjectURL(bl)});c.width=0;await new Promise(q=>setTimeout(q,0))}}
+ const rest=board.objs.filter(o=>!inPage(o)),bb=unionBox(rest);if(!bb)return plan;
+ const m=20,b={x:bb.x-m,y:bb.y-m,w:bb.w+2*m,h:bb.h+2*m};
+ if(b.w>b.h*1.15){plan.push({r:b,land:true});return plan}
+ const ph=b.w*A4,end=b.y+b.h,boxes=rest.map(o=>bbox(o));let y=b.y;
+ while(end-y>ph*1.02){let best=y+ph,bc=1e9;for(let k=0;k<=48;k++){const cy=y+ph-ph*.3*k/48;let c=0;for(const q of boxes)if(q.y<cy&&q.y+q.h>cy)c++;if(c<bc){bc=c;best=cy;if(!c)break}}
+  plan.push({r:{x:b.x,y,w:b.w,h:best-y}});y=best}
+ plan.push({r:{x:b.x,y,w:b.w,h:end-y}});return plan}
+async function withWhitePaper(fn){const p=board.meta.paper,dk=p==='dark';if(dk){board.meta.paper='white';pencilPats.clear();bboxCache;}
+ try{return await fn()}finally{if(dk){board.meta.paper=p;pencilPats.clear();requestRender()}}}
+/* raster pages: used for the preview and for printing on phones/tablets */
+async function renderPrintPages(mode,onStep){const plan=printPlan(mode),res=[];pinFull=true;
+ try{await withWhitePaper(async()=>{for(let i=0;i<plan.length;i++){onStep&&onStep(i+1,plan.length);const r=plan[i].r,sc=Math.min(4,3000/Math.max(r.w,r.h));await preload(board.objs,sc,r);
+  const c=renderRegion(r,sc);const bl=await toBlob(c,'image/png');res.push({blob:bl,w:c.width,h:c.height,url:URL.createObjectURL(bl)});c.width=0;await new Promise(q=>setTimeout(q,0))}})}
  finally{pinFull=false;evict()}return res}
+/* vector PDF */
+class PathRec{constructor(ox,oy,s){this.d=[];this.ox=ox;this.oy=oy;this.s=s}
+ X(x){return Math.round((x-this.ox)*this.s*100)/100}Y(y){return Math.round((y-this.oy)*this.s*100)/100}
+ moveTo(x,y){this.d.push('M',this.X(x),this.Y(y))}lineTo(x,y){this.d.push('L',this.X(x),this.Y(y))}
+ quadraticCurveTo(a,b,x,y){this.d.push('Q',this.X(a),this.Y(b),this.X(x),this.Y(y))}
+ ellipse(cx,cy,rx,ry){const X=this.X(cx),Y=this.Y(cy),a=Math.round(Math.abs(rx)*this.s*100)/100,b=Math.round(Math.abs(ry)*this.s*100)/100;this.d.push('M',X+a,Y,'A',a,b,0,1,0,X-a,Y,'A',a,b,0,1,0,X+a,Y,'Z')}
+ arc(x,y,r){this.ellipse(x,y,r,r)}closePath(){this.d.push('Z')}toString(){return this.d.join(' ')}}
+function pdfColor(PL,c){c=String(c||'#000').trim();let m=c.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i);if(m)return[PL.rgb(parseInt(m[1],16)/255,parseInt(m[2],16)/255,parseInt(m[3],16)/255),1];
+ m=c.match(/rgba?\(([^)]+)\)/);if(m){const v=m[1].split(',').map(parseFloat);return[PL.rgb(v[0]/255,v[1]/255,v[2]/255),v[3]==null?1:v[3]]}return[PL.rgb(0,0,0),1]}
+function pdfCtx(PL,page,ox,oy,s,PH){const st={stroke:'#000',fill:'#000',lw:1};let rec=new PathRec(ox,oy,s);
+ return{save(){},restore(){},setLineDash(){},set strokeStyle(v){st.stroke=v},get strokeStyle(){return st.stroke},set fillStyle(v){st.fill=v},get fillStyle(){return st.fill},set lineWidth(v){st.lw=v},get lineWidth(){return st.lw},set lineCap(v){},set lineJoin(v){},set globalAlpha(v){},
+  beginPath(){rec=new PathRec(ox,oy,s)},moveTo(x,y){rec.moveTo(x,y)},lineTo(x,y){rec.lineTo(x,y)},closePath(){rec.closePath()},ellipse(cx,cy,rx,ry){rec.ellipse(cx,cy,rx,ry)},
+  stroke(){const d=rec.toString();if(!d)return;const[c,a]=pdfColor(PL,st.stroke);page.drawSvgPath(d,{x:0,y:PH,borderColor:c,borderWidth:Math.max(.05,st.lw*s),borderOpacity:a,borderLineCap:PL.LineCapStyle.Round})},
+  fillRect(x,y,w,h){const[c,a]=pdfColor(PL,st.fill);page.drawRectangle({x:(x-ox)*s,y:PH-(y-oy+h)*s,width:w*s,height:h*s,color:c,opacity:a})}}}
+function pdfInk(PL,page,o,ox,oy,s,PH){const col=inkColor(o.color);const[c]=pdfColor(PL,col);
+ if(o.t==='shape'){drawShape(pdfCtx(PL,page,ox,oy,s,PH),o);return}
+ if(o.t!=='stroke')return;const rec=new PathRec(ox,oy,s);
+ if(o.pen==='hl'){const P=o.pts,n=P.length/3;rec.moveTo(P[0],P[1]);if(n===1)rec.lineTo(P[0]+.1,P[1]);else{for(let i=1;i<n-1;i++)rec.quadraticCurveTo(P[i*3],P[i*3+1],(P[i*3]+P[i*3+3])/2,(P[i*3+1]+P[i*3+4])/2);rec.lineTo(P[(n-1)*3],P[(n-1)*3+1])}
+  page.drawSvgPath(rec.toString(),{x:0,y:PH,borderColor:c,borderWidth:o.size*s,borderOpacity:.4,borderLineCap:PL.LineCapStyle.Round});return}
+ const z0=drawZ;drawZ=Math.max(4,s*6);try{const g=geom(o,false);emitRange(rec,g,0,g.n-1,true,true)}finally{drawZ=z0}
+ page.drawSvgPath(rec.toString(),{x:0,y:PH,color:c,opacity:o.pen==='pencil'?.82:1})}
+const isVec=o=>o.t==='stroke'||o.t==='shape';
+async function buildVectorPdf(mode,onStep){await loadScript(PDFLIB);const PL=window.PDFLib,out=await PL.PDFDocument.create();const plan=printPlan(mode),srcs=new Map();pinFull=true;
+ const src=async id=>{if(!srcs.has(id))srcs.set(id,(async()=>{const r=await DB.asset(id);if(!r)return null;return PL.PDFDocument.load(await r.blob.arrayBuffer(),{ignoreEncryption:true})})().catch(()=>null));return srcs.get(id)};
+ try{await withWhitePaper(async()=>{for(let i=0;i<plan.length;i++){onStep&&onStep(i+1,plan.length);const{r,pdf,land}=plan[i];
+  const hit=board.objs.filter(o=>{if(o===pdf)return false;if(o.t==='image'&&o.pdf&&!(mode==='view'))return false;const b=bbox(o);return!(b.x>r.x+r.w||b.y>r.y+r.h||b.x+b.w<r.x||b.y+b.h<r.y)});
+  let page,PW,PH,s,ox,oy,raster=hit.filter(o=>!isVec(o));
+  let ep=null;if(pdf){try{const d=await src(pdf.pdf.file);if(d){const idx=(pdf.pdf.page||1)-1,pg=d.getPage(idx),sz=pg.getSize(),rot=(pg.getRotation().angle||0)%360;
+   if(!rot&&Math.abs(sz.width/sz.height-r.w/r.h)<.02)[ep]=await out.embedPdf(d,[idx])}}catch(e){ep=null}}
+  if(pdf){PW=ep?ep.width:r.w;PH=ep?ep.height:r.h;s=PW/r.w;ox=r.x;oy=r.y;page=out.addPage([PW,PH]);if(ep)page.drawPage(ep,{x:0,y:0});else raster=[pdf,...raster]}
+  else{PW=land?A4H:A4W;PH=land?A4W:A4H;s=Math.min((PW-2*PMARGIN)/r.w,(PH-2*PMARGIN)/r.h);ox=r.x-PMARGIN/s;oy=r.y-PMARGIN/s;page=out.addPage([PW,PH]);
+   const tpl=mode==='view'||!pdf?board.meta.tpl:'blank';if(tpl&&tpl!=='blank'){page.pushOperators(PL.pushGraphicsState(),PL.rectangle(PMARGIN,PMARGIN,PW-2*PMARGIN,PH-2*PMARGIN),PL.clip(),PL.endPath());drawPattern(pdfCtx(PL,page,ox,oy,s,PH),{x:r.x,y:r.y,w:r.w,h:r.h},1,tpl,false,1);page.pushOperators(PL.popGraphicsState())}}
+  const cx=(r.x-ox)*s,cy=PH-(r.y-oy+r.h)*s;page.pushOperators(PL.pushGraphicsState(),PL.rectangle(cx,cy,r.w*s,r.h*s),PL.clip(),PL.endPath());
+  if(raster.length){const k=Math.min(300/72*s,4200/Math.max(r.w,r.h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(r.w*k));c.height=Math.max(1,Math.round(r.h*k));const x=c.getContext('2d');
+   await preload(raster,k,r);x.setTransform(k,0,0,k,-r.x*k,-r.y*k);drawZ=k;for(const o of raster)drawObj(x,o);
+   const png=await out.embedPng(await(await toBlob(c,'image/png')).arrayBuffer());c.width=0;page.drawImage(png,{x:cx,y:cy,width:r.w*s,height:r.h*s})}
+  for(const o of hit)if(isVec(o)&&o.pen==='hl')pdfInk(PL,page,o,ox,oy,s,PH);
+  for(const o of hit)if(isVec(o)&&o.pen!=='hl')pdfInk(PL,page,o,ox,oy,s,PH);
+  page.pushOperators(PL.popGraphicsState());await new Promise(q=>setTimeout(q,0))}})}
+ finally{pinFull=false;evict()}
+ out.setTitle(board.meta.name||'Daftar');return new Blob([await out.save()],{type:'application/pdf'})}
 function printModal(){if(!unionBox(board.objs)){toast(t('emptyBoard'));return}closePops();
  const hasPdf=board.objs.some(o=>o.t==='image'&&o.pdf);let mode='all',pages=null,token=0;
  const body=document.createElement('div');body.style.cssText='display:flex;flex-direction:column;gap:12px';
  const opts=[['all',t('prAll')]];if(hasPdf)opts.push(['pdf',t('prPdf')]);opts.push(['view',t('prView')]);
- const row=document.createElement('div');const status=document.createElement('div');status.className='hint';
- const prev=document.createElement('div');prev.className='prprev';
+ const row=document.createElement('div'),status=document.createElement('div'),prev=document.createElement('div');status.className='hint';prev.className='prprev';
  const free=()=>{if(pages)pages.forEach(p=>URL.revokeObjectURL(p.url));pages=null};
  const prep=async()=>{const my=++token;free();setBtns(false);prev.innerHTML='';status.textContent=t('preparing');
   try{const ps=await renderPrintPages(mode,(a,b)=>{if(my===token)status.textContent=t('pdfLoading',{a,b})});if(my!==token){ps.forEach(p=>URL.revokeObjectURL(p.url));return}
    pages=ps;status.textContent=t('prReady',{n:ps.length});ps.forEach(p=>{const im=new Image();im.src=p.url;prev.appendChild(im)});setBtns(true)}catch(e){console.error(e);if(my===token)status.textContent=t('exportFail')}};
  const draw=()=>row.replaceChildren(chips(opts,mode,v=>{mode=v;draw();prep()}));draw();
- body.append(lbl('prWhat'),row,prev,status,hint(isIOS()?'prHintIOS':'prHint'));
- modal(t('print'),body,[[t('cancel'),'ghost',()=>{token++;free()}],[t('prPdfBtn'),'ghost',()=>{if(!pages)return false;printPdf(pages);return true}],[t('print'),'primary',()=>{if(!pages)return false;doPrint(pages);return true}]]);
- const back=$('#modalBack'),btns=[...back.querySelectorAll('.actions button')];btns[1].classList.add('prpdf');
+ body.append(lbl('prWhat'),row,prev,status,hint(isMobile()?'prHintMobile':'prHint'));
+ modal(t('print'),body,[[t('cancel'),'ghost',()=>{token++;free()}],[t('prPdfBtn'),'ghost',()=>{if(!pages)return false;savePdf(mode);return true}],[t('print'),'primary',()=>{if(!pages)return false;doPrint(mode,pages);return true}]]);
+ const back=$('#modalBack'),btns=[...back.querySelectorAll('.actions button')];
  function setBtns(on){btns.slice(1).forEach(b=>{b.disabled=!on;b.style.opacity=on?'':'.45'})}
  const obs=new MutationObserver(()=>{if(back.hidden){obs.disconnect();token++}});obs.observe(back,{attributes:true,attributeFilter:['hidden']});prep()}
-const isIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-function doPrint(pages){let el=$('#printArea');if(el)el.remove();el=document.createElement('div');el.id='printArea';
+async function savePdf(mode){toast(t('preparing'),0);try{const bl=await buildVectorPdf(mode,(a,b)=>toast(t('pdfLoading',{a,b}),0));hideToast();await offerFile(fname('pdf'),bl)}catch(e){console.error(e);toast(t('exportFail'))}}
+function doPrint(mode,pages){
+ if(!isMobile()){pages.forEach(p=>URL.revokeObjectURL(p.url));(async()=>{toast(t('preparing'),0);   // desktop: print the sharp vector PDF
+  try{const bl=await buildVectorPdf(mode,(a,b)=>toast(t('pdfLoading',{a,b}),0));const url=URL.createObjectURL(bl);let f=$('#printFrame');if(f)f.remove();f=document.createElement('iframe');f.id='printFrame';f.style.cssText='position:fixed;width:1px;height:1px;opacity:0;border:0;bottom:0;right:0';
+   f.onload=()=>{hideToast();setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){window.open(url,'_blank')}},300)};f.src=url;document.body.appendChild(f)}catch(e){console.error(e);toast(t('exportFail'))}})();return}
+ let el=$('#printArea');if(el)el.remove();el=document.createElement('div');el.id='printArea';   // phones/tablets: print must start inside the tap
  pages.forEach(p=>{const d=document.createElement('div');d.className='pp';const im=new Image();im.src=p.url;d.appendChild(im);el.appendChild(d)});document.body.appendChild(el);
  const clean=()=>{window.removeEventListener('afterprint',clean);setTimeout(()=>{el.remove();pages.forEach(p=>URL.revokeObjectURL(p.url))},1500)};window.addEventListener('afterprint',clean);
- try{window.print()}catch(e){printPdf(pages)}}   // called synchronously inside the tap
-async function printPdf(pages){toast(t('preparing'),0);
- try{await loadScript(JSPDF);const{jsPDF}=window.jspdf;let doc=null;
-  for(const p of pages){const land=p.w>p.h,W0=land?842:595,H0=land?595:842,m=24,k=Math.min((W0-2*m)/p.w,(H0-2*m)/p.h),w=p.w*k,h=p.h*k;
-   if(!doc)doc=new jsPDF({orientation:land?'l':'p',unit:'pt',format:'a4'});else doc.addPage('a4',land?'l':'p');
-   const data=await blobToDataURL(p.blob);doc.addImage(data,'JPEG',(W0-w)/2,(H0-h)/2,w,h)}
-  hideToast();await offerFile(fname('pdf'),doc.output('blob'))}catch(e){console.error(e);toast(t('exportFail'))}}
+ try{window.print()}catch(e){savePdf(mode)}}
 function blobToDataURL(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)})}
 function dataURLToBlob(u){const i=u.indexOf(','),head=u.slice(0,i),mime=(head.match(/data:([^;,]+)/)||[])[1]||'application/octet-stream',bin=atob(u.slice(i+1)),a=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)a[k]=bin.charCodeAt(k);return new Blob([a],{type:mime})}
 async function exportBackup(meta,objs){toast(t('preparing'),0);
@@ -988,7 +1034,7 @@ function openMenu(){const m=$('#menu');m.innerHTML='';
  const sepA=document.createElement('div');sepA.className='menu-sep';m.append(sepA,
   menuItem('<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/>','fit',fitContent),
   menuItem('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>','exportPng',exportPng),
-  menuItem('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9.5 14.5L12 17l2.5-2.5"/>','exportPdf',exportPdf),
+  menuItem('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9.5 14.5L12 17l2.5-2.5"/>','exportPdf',()=>savePdf('all')),
   menuItem('<path d="M12 3v12M7 10l5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>','backup',()=>exportBackup(board.meta,board.objs)),menuItem('<path d="M7 9V3h10v6M7 17H4v-7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v7h-3"/><rect x="7" y="14" width="10" height="7"/>','print',printModal));featMenu(m);
  const sepB=document.createElement('div');sepB.className='menu-sep';m.append(sepB,toggleRow('penOnly',S.penOnly||penSeen,v=>{S.penOnly=v;if(!v)penSeen=false;saveSettings()}),hint('penOnlyHint'),toggleRow('twoFinger',S.twoFingerUndo,v=>{S.twoFingerUndo=v;saveSettings()}));
  const sepC=document.createElement('div');sepC.className='menu-sep';m.append(sepC,
