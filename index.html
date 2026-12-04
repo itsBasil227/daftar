@@ -200,7 +200,16 @@ svg.mini{width:14px;height:14px;vertical-align:-2px}
 .markrow .go:hover{background:var(--surface-2)}
 .tpls{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
 
-@media (max-width:520px){.tool{width:42px;height:42px}.brand h1{font-size:28px}}
+/* sizes include padding+border, so 100%-wide fields and popups never overflow their box */
+.modal,.pop,.field,.search,.tray,.tpl canvas,#ctx{box-sizing:border-box}
+.tray{max-width:calc(100% - 24px)}
+.tray:not(.v){flex-wrap:wrap;justify-content:center;row-gap:4px}
+@media (max-width:520px){.tool{width:42px;height:42px}.brand h1{font-size:28px}
+ .lib-head{flex-wrap:nowrap;gap:4px}.brand{min-width:0;gap:8px}.brand small{white-space:nowrap}
+ #langLbl{display:none}#langBtn{width:42px;padding:0;justify-content:center}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+ .search{min-width:0;flex-basis:100%}#sortBtn,#newBtn{flex:1;justify-content:center}
+ .modal{padding:16px}#modalBack{padding:12px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 #printArea{display:none}
 .prprev{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.prprev img{height:120px;flex:none;border:1px solid var(--line);border-radius:6px;background:#fff}
@@ -552,7 +561,7 @@ function laserLoop(){laserPts=laserPts.filter(p=>performance.now()-p.t<700);rend
 /* ================= history ================= */
 function pushOp(op,fast){undoStack.push(op);if(undoStack.length>300)undoStack.shift();redoStack=[];changed(fast)}
 function applyOp(op,dir){
- if(op.k==='add'){if(dir==='undo'){const ids=new Set(op.items.map(o=>o.id));board.objs=board.objs.filter(o=>!ids.has(o.id))}else board.objs.push(...op.items)}
+ if(op.k==='add'){if(dir==='undo'){const ids=new Set(op.items.map(o=>o.id));board.objs=board.objs.filter(o=>!ids.has(o.id))}else if(op.back)board.objs.unshift(...op.items);else board.objs.push(...op.items)}
  else if(op.k==='del'){if(dir==='undo'){[...op.items].sort((a,b)=>a.idx-b.idx).forEach(it=>board.objs.splice(Math.min(it.idx,board.objs.length),0,it.obj))}else{const ids=new Set(op.items.map(i=>i.obj.id));board.objs=board.objs.filter(o=>!ids.has(o.id))}}
  else if(op.k==='mod'){const m=new Map((dir==='undo'?op.before:op.after).map(o=>[o.id,o]));board.objs=board.objs.map(o=>m.get(o.id)||o)}
  else if(op.k==='rep'){if(dir==='undo'){const ids=new Set(op.added.map(o=>o.id));board.objs=board.objs.filter(o=>!ids.has(o.id));[...op.removed].sort((a,b)=>a.idx-b.idx).forEach(it=>board.objs.splice(Math.min(it.idx,board.objs.length),0,it.obj))}else{const ids=new Set(op.removed.map(i=>i.obj.id));board.objs=board.objs.filter(o=>!ids.has(o.id));board.objs.push(...op.added)}}
@@ -823,12 +832,14 @@ $('#filePdf').addEventListener('change',async e=>{const f=e.target.files[0];e.ta
   for(let i=1;i<=n;i++){toast(t('pdfLoading',{a:i,b:n}),0);const page=await doc.getPage(i);const vp1=page.getViewport({scale:1});const vp=page.getViewport({scale:Math.min(2,1600/vp1.width)});
    const c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);
    await page.render({canvasContext:cx,viewport:vp}).promise;const id=await saveCanvasAsset(c,'image/jpeg',.86);c.width=0;c.height=0;page.cleanup&&page.cleanup();
-   if(x0==null)x0=origin.x-vp1.width/2;const o={id:uid(),t:'image',asset:id,x:x0,y,w:vp1.width,h:vp1.height,pdf:{name:f.name,page:i,file:pdfId,rs:vp.width/vp1.width}};items.push(o);board.objs.push(o);y+=vp1.height+gap;
+   if(x0==null){x0=origin.x-vp1.width/2;y=freeY(x0-gap,y,vp1.width+2*gap,n*(vp1.height+gap))}const o={id:uid(),t:'image',asset:id,x:x0,y,w:vp1.width,h:vp1.height,pdf:{name:f.name,page:i,file:pdfId,rs:vp.width/vp1.width}};items.push(o);board.objs.unshift(o);y+=vp1.height+gap;
    if(i===1){const v=V();v.z=clamp(Math.min((W-40)/o.w,1.4),.05,4);v.x=o.x+o.w/2-W/2/v.z;v.y=o.y-20/v.z}
    requestRender();await new Promise(r=>setTimeout(r,0))}
   doc.destroy&&doc.destroy();hideToast();setTool('pen')}
  catch(err){console.error(err);toast(t('pdfFail'))}
- finally{busy=false;if(items.length)pushOp({k:'add',items})}});
+ finally{busy=false;if(items.length)pushOp({k:'add',items,back:true})}});
+/* first y at or below y0 where a w×h column is free of ink, so imported pages never land on top of writing */
+function freeY(x,y0,w,h){let y=y0;for(let k=0;k<60;k++){const r={x,y,w,h},hit=board.objs.filter(o=>overlaps(bbox(o),r));if(!hit.length)break;const bb=unionBox(hit);y=Math.max(y+1,bb.y+bb.h+60)}return y}
 /* ================= export ================= */
 async function offerFile(name,blob){try{const d=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
   if(d){try{await d.save({filename:name,data:blob});toast(t('saved'));return}catch(err){if(err&&err.code==='declined')return;if(err&&err.code==='rate_limited'){toast(t('exportFail'));return}}}}catch(e){}
@@ -1049,11 +1060,13 @@ async function openBoard(id){if(opening)return;opening=true;try{const metas=awai
  const objs=data.objs||[],view=meta.view||data.view||null;
  board={meta,objs,view:view?{x:view.x,y:view.y,z:view.z}:{x:0,y:0,z:1}};undoStack=[];redoStack=[];sel=[];editingId=null;erasing.clear();dataDirty=false;thumbDirty=false;lastThumb=Date.now();lastBg='';lastZoomTxt='';
  $('#library').hidden=true;$('#editor').hidden=false;$('#titleIn').value=meta.name;featUI();buildTray();changedUI();resize();
- if(!view)requestAnimationFrame(()=>{resize();fitContent()});setTool(S.tool);
+ requestAnimationFrame(()=>{if(!board||board.meta!==meta)return;if(!view){resize();fitContent()}else if(!anyVisible())fitContent()});setTool(S.tool);   // a saved view far from the ink would open looking empty
+ navSettled().then(()=>{if(board&&board.meta===meta&&navTop()!=='board')navPush('board')});
  if(objs.some(o=>o.t==='image'&&o.src&&!o.asset)){busy=true;toast(t('optimizing'),0);try{const b=board;if(await migrate(objs)&&board===b){dataDirty=true;requestRender();await saveNow(false)}}finally{busy=false;hideToast()}}}
  finally{opening=false}}
 function changedUI(){$('#undoBtn').disabled=!undoStack.length;$('#redoBtn').disabled=!redoStack.length}
-async function closeBoard(){if(busy){toast(t('busy'));return}await featBeforeClose();if(!ted.hidden)commitText();closePops();if(!board.meta.thumb)thumbDirty=true;await saveNow(true);board=null;
+function anyVisible(){const v=V(),vb={x:v.x,y:v.y,w:W/v.z,h:H/v.z};return!board.objs.length||board.objs.some(o=>overlaps(bbox(o),vb))}
+async function closeBoard(fromNav){fromNav=fromNav===true;if(!board)return;if(busy){toast(t('busy'));if(fromNav)navPush('board');return}if(!fromNav)navPop('board');await featBeforeClose();if(!ted.hidden)commitText();closePops();if(!board.meta.thumb)thumbDirty=true;await saveNow(true);board=null;
  for(const e of bmp.values()){freeImg(e.full);freeImg(e.small)}bmp.clear();clearTimeout(hiTimer);hiToken++;for(const q of patches.values())freePatch(q);patches.clear();for(const pr of pdfDocs.values())pr.then(d=>d.destroy&&d.destroy()).catch(()=>{});pdfDocs.clear();clearC(lctx);clearC(tctx);$('#editor').hidden=true;$('#library').hidden=false;renderLibrary()}
 $('#backBtn').onclick=closeBoard;$('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;
 $('#zoomBtn').onclick=()=>{if(Math.abs(V().z-1)>.01)setZoomAt(1,W/2,H/2);else fitContent()};
@@ -1067,6 +1080,22 @@ window.addEventListener('keydown',e=>{if(!board||$('#modalBack').hidden===false)
 window.addEventListener('keyup',e=>{if(e.key===' ')spaceDown=false});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&board)saveNow()});
 window.addEventListener('pagehide',()=>{if(board)saveNow()});
+
+/* ================= back button: the open notebook and any open window each get a history entry ================= */
+let navSkip=0,navWait=null,navDone=null;
+const navTop=()=>history.state&&history.state.dft;
+function navPush(k){try{history.pushState({dft:k},'')}catch(e){}}
+function navPop(k){if(navTop()!==k)return;navSkip++;if(!navWait)navWait=new Promise(r=>{navDone=r;setTimeout(()=>{navSkip=0;r()},700)});try{history.back()}catch(e){navSkip=0;navDone()}}
+async function navSettled(){while(navWait){const w=navWait;await w;if(navWait===w)navWait=null}}
+window.addEventListener('popstate',()=>{
+ if(navSkip){navSkip--;if(!navSkip&&navDone){const d=navDone;navDone=null;navWait=null;d()}return}
+ const mb=$('#modalBack');if(!mb.hidden){mb.hidden=true;return}
+ if(!$('#ctx').hidden){$('#ctx').hidden=true;if(board)navPush('board');return}
+ if(board){if(!$('#opts').hidden||!$('#menu').hidden){closePops();navPush('board');return}
+  if(!ted.hidden){commitText();navPush('board');return}
+  closeBoard(true)}});
+new MutationObserver(async()=>{await navSettled();const open=!$('#modalBack').hidden,top=navTop()==='modal';if(open&&!top)navPush('modal');else if(!open&&top)navPop('modal')}).observe($('#modalBack'),{attributes:true,attributeFilter:['hidden']});
+if(navTop())try{history.replaceState(null,'')}catch(e){}   // reloaded inside a notebook: start clean at the library
 
 /* ================= library ================= */
 let metasCache=[];
@@ -1117,7 +1146,7 @@ $('#fileJson').addEventListener('change',async e=>{const f=e.target.files[0];e.t
 /* ================= language & theme buttons ================= */
 function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
  $$('[data-i18n]').forEach(e=>e.textContent=t(e.dataset.i18n));$$('[data-i18n-ph]').forEach(e=>e.placeholder=t(e.dataset.i18nPh));$$('[data-i18n-title]').forEach(e=>{e.title=t(e.dataset.i18nTitle);e.setAttribute('aria-label',e.title)});
- $('#langLbl').textContent=t('langName');featLang();renderLibrary();if(board){buildTray();if(!$('#menu').hidden)openMenu()}}
+ $('#langLbl').textContent=t('langName');$('#langBtn').title=t('langName');$('#langBtn').setAttribute('aria-label',t('langName'));featLang();renderLibrary();if(board){buildTray();if(!$('#menu').hidden)openMenu()}}
 function toggleLang(){lang=lang==='ar'?'en':'ar';LS.set('lang',lang);applyLang()}
 $('#langBtn').onclick=toggleLang;
 $('#themeBtn').onclick=()=>{themePref=isDarkUI()?'light':'dark';LS.set('theme',themePref);applyTheme()};
@@ -1147,14 +1176,14 @@ async function seed(){if(LS.get('seeded',false))return;const metas=await DB.meta
  const objs=sampleObjs();await DB.put(meta,{id:meta.id,objs,view:null});LS.set('seeded',true)}
 
 /* ================= features: synced audio, study cards, bookmarks, timer, focus, clipboard, library ================= */
-Object.assign(STR.ar,{rec:'تسجيل صوت',recStop:'إيقاف التسجيل',recordings:'التسجيلات',recNone:'ما فيه تسجيلات في هذا الدفتر.',recNoMic:'ما قدرنا نوصل للمايك. اسمح للمتصفح يستخدمه.',recUnsupported:'المتصفح هذا ما يدعم التسجيل.',recSaved:'تم حفظ التسجيل',recN:'تسجيل {n}',recDel:'حذف التسجيل',recDelQ:'يُحذف هذا التسجيل نهائياً، والكتابة تبقى.',recBusy:'أوقف التسجيل أول',
+Object.assign(STR.ar,{rec:'تسجيل صوت',recStop:'إيقاف التسجيل',recordings:'التسجيلات',recNone:'ما فيه تسجيلات في هذا الدفتر.',recNoMic:'ما قدرنا نوصل للمايك. اسمح للمتصفح يستخدمه.',recUnsupported:'المتصفح هذا ما يدعم التسجيل.',recSaved:'تم حفظ التسجيل',recN:'تسجيل {n}',recDel:'حذف التسجيل',recDelQ:'يُحذف هذا التسجيل نهائياً، والكتابة تبقى.',recBusy:'أوقف التسجيل أول',recCanceled:'تم إلغاء التسجيل لأنك طلعت من الدفتر',recStoppedLeave:'تم إيقاف التسجيل وحفظه في «{n}»',
  playHint:'بأداة التحريك ✋ اضغط على أي كتابة تسمع اللي انقال وقتها. الكتابة اللي بعد اللحظة الحالية تظهر باهتة.',play:'تشغيل / إيقاف مؤقت',back10:'رجوع ١٠ ثواني',fwd10:'تقديم ١٠ ثواني',close:'إغلاق',
  study:'مراجعة البطاقات',studyNone:'ما فيه أشرطة مراجعة. غطِّ الإجابات بأداة الشريط أول.',reveal:'اكشف',again:'ما عرفتها',good:'عرفتها',easy:'سهلة',studyDone:'خلصت المراجعة: عرفت {a} من {b}',studyEnd:'إنهاء المراجعة',
  marks:'العلامات',addMark:'احفظ هذا المكان',markName:'اسم العلامة (اختياري)',marksNone:'ما فيه علامات. احفظ أي مكان في الدفتر وارجع له بضغطة.',
  timer:'مؤقت المذاكرة',timerFocus:'تركيز',timerBreak:'استراحة',timerStop:'إنهاء المؤقت',timerPause:'إيقاف مؤقت',timerResume:'استكمال',timerPaused:'متوقف',timerDoneFocus:'خلص وقت التركيز، خذ استراحة {n} دقائق',timerDoneBreak:'خلصت الاستراحة، يلا نكمل',min:'{n} دقيقة',timerHint:'بعد كل جلسة تركيز تبدأ استراحة تلقائياً، والمؤقت يكمل حتى لو طلعت من الدفتر.',
  focus:'ملء الشاشة',exitFocus:'خروج من ملء الشاشة',copyClip:'نسخ (تقدر تلصقه في أي دفتر)',paste:'لصق',copied:'تم النسخ',pasted:'تم اللصق',
  pin:'تثبيت في الأعلى',unpin:'إلغاء التثبيت',sortRecent:'الأحدث',sortName:'الاسم',margin:'بهامش',music:'نوتة',iso:'متساوية',tools:'أدوات'});
-Object.assign(STR.en,{rec:'Record audio',recStop:'Stop recording',recordings:'Recordings',recNone:'No recordings in this notebook.',recNoMic:'Could not access the microphone. Allow it in the browser.',recUnsupported:'This browser cannot record audio.',recSaved:'Recording saved',recN:'Recording {n}',recDel:'Delete recording',recDelQ:'This recording will be deleted for good. Your ink stays.',recBusy:'Stop the recording first',
+Object.assign(STR.en,{rec:'Record audio',recStop:'Stop recording',recordings:'Recordings',recNone:'No recordings in this notebook.',recNoMic:'Could not access the microphone. Allow it in the browser.',recUnsupported:'This browser cannot record audio.',recSaved:'Recording saved',recN:'Recording {n}',recDel:'Delete recording',recDelQ:'This recording will be deleted for good. Your ink stays.',recBusy:'Stop the recording first',recCanceled:'Recording canceled because you left the notebook',recStoppedLeave:'Recording stopped and saved in “{n}”',
  playHint:'With the Pan tool ✋ tap any ink to hear what was said at that moment. Ink written after the playhead is faded.',play:'Play / pause',back10:'Back 10 seconds',fwd10:'Forward 10 seconds',close:'Close',
  study:'Review cards',studyNone:'No study tapes yet. Cover answers with the tape tool first.',reveal:'Reveal',again:'Missed',good:'Got it',easy:'Easy',studyDone:'Review done: {a} of {b} correct',studyEnd:'End review',
  marks:'Bookmarks',addMark:'Bookmark this spot',markName:'Bookmark name (optional)',marksNone:'No bookmarks yet. Save any spot and jump back with one tap.',
@@ -1175,22 +1204,24 @@ function stampRec(items){let st=null;
  if(recState&&recState.board===board)st={id:recState.id,t:Math.round(performance.now()-recState.t0)};
  else if(player&&!player.audio.paused)st={id:player.rec.id,t:Math.round(player.audio.currentTime*1000)};
  if(st)for(const o of items)if(o&&!o.rec)o.rec=st}
-async function recStart(){if(recState||!board)return;
+let recPending=false;
+async function recStart(){if(recState||recPending||!board)return;const b0=board;
  if(!window.MediaRecorder||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast(t('recUnsupported'));return}
- let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){toast(t('recNoMic'),4000);return}
+ let stream;recPending=true;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){toast(t('recNoMic'),4000);return}finally{recPending=false}
+ if(board!==b0){stream.getTracks().forEach(x=>x.stop());toast(t('recCanceled'),3500);return}   // left the notebook while the mic prompt was open
  const mime=REC_MIMES.find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(_){return false}})||'';
  let mr;try{mr=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:64000}:undefined)}catch(e){stream.getTracks().forEach(x=>x.stop());toast(t('recUnsupported'));return}
  closePlayer();
  const st={id:uid(),board,mr,stream,chunks:[],t0:performance.now(),created:Date.now()};
  mr.ondataavailable=e=>{if(e.data&&e.data.size)st.chunks.push(e.data)};st.done=new Promise(res=>{mr.onstop=res});
  mr.start(1000);recState=st;featUI()}
-async function recStop(){const st=recState;if(!st)return;recState=null;
- if(st.mr.state!=='inactive'){try{st.mr.stop();await st.done}catch(e){}}st.stream.getTracks().forEach(x=>x.stop());
+async function recStop(leaving){const st=recState;if(!st)return;recState=null;
+ if(st.mr.state!=='inactive'){try{st.mr.stop();await Promise.race([st.done,new Promise(r=>setTimeout(r,2500))])}catch(e){}}st.stream.getTracks().forEach(x=>x.stop());
  const dur=Math.round(performance.now()-st.t0),blob=new Blob(st.chunks,{type:st.mr.mimeType||(st.chunks[0]&&st.chunks[0].type)||'audio/webm'});featUI();
- if(!blob.size||dur<600)return;
+ if(!blob.size||dur<600||!st.board)return;
  try{await DB.putAsset({id:st.id,blob})}catch(e){return}
  const b=st.board;b.meta.recs=[...(b.meta.recs||[]),{id:st.id,dur,created:st.created}];
- if(board===b)scheduleSave(true);else await DB.put({...b.meta});featUI();toast(t('recSaved'))}
+ if(board===b)scheduleSave(true);else await DB.put({...b.meta});featUI();toast(leaving?t('recStoppedLeave',{n:b.meta.name}):t('recSaved'),leaving?4500:2400)}
 const curMs=()=>player?player.audio.currentTime*1000:0;
 async function openPlayer(recId){if(!board)return;if(recState){toast(t('recBusy'));return}
  const recs=board.meta.recs||[];if(!recs.length){toast(t('recNone'));return}
@@ -1275,7 +1306,7 @@ function timerModal(){const body=document.createElement('div');body.style.cssTex
  body.append(chips([25,45,60].map(n=>[n,t('min',{n})]),timer&&timer.focusMin,v=>{try{chime.ac||(chime.ac=new(window.AudioContext||window.webkitAudioContext)())}catch(e){}timerStart(v);$('#modalBack').hidden=true}),hint('timerHint'));
  const acts=[[t('close'),'ghost']];if(timer){acts.unshift([t('timerStop'),'dangerbtn',timerStop]);acts.splice(1,0,timer.left!=null?[t('timerResume'),'primary',timerResume]:[t('timerPause'),'ghost',timerPause])}modal(t('timer'),body,acts)}
 function renderPills(){let el=$('#pills');if(!el){el=document.createElement('div');el.id='pills';document.body.appendChild(el)}el.innerHTML='';
- if(recState){const b=document.createElement('button');b.className='pill';b.innerHTML='<span class="rdot"></span>';b.append(fmtT(performance.now()-recState.t0));b.title=t('recStop');b.setAttribute('aria-label',t('recStop'));b.onclick=recStop;el.appendChild(b)}
+ if(recState){const b=document.createElement('button');b.className='pill';b.innerHTML='<span class="rdot"></span>';b.append(fmtT(performance.now()-recState.t0));b.title=t('recStop');b.setAttribute('aria-label',t('recStop'));b.onclick=()=>recStop();el.appendChild(b)}
  if(timer){const b=document.createElement('button');const pz=timer.left!=null;b.className='pill'+(timer.mode==='break'?' brk':'')+(pz?' pz':'');b.innerHTML=svg(pz?ICON.pause:ICON.timer,'i mini');b.append((pz?t('timerPaused'):timer.mode==='focus'?t('timerFocus'):t('timerBreak'))+' '+fmtT(timerLeft()));b.title=t('timer');b.onclick=timerModal;el.appendChild(b);
   const c=document.createElement('button');c.className='pill pbtn';c.innerHTML=svg(pz?ICON.play:ICON.pause,'i mini');c.title=t(pz?'timerResume':'timerPause');c.setAttribute('aria-label',c.title);c.onclick=pz?timerResume:timerPause;el.appendChild(c)}}
 setInterval(()=>{if(timer)timerTick();else if(recState)renderPills()},1000);
@@ -1305,7 +1336,7 @@ function featMenu(m){const sep=document.createElement('div');sep.className='menu
  m.append(sep,lbl('tools'),menuItem(ICON.mic,recState?'recStop':'rec',()=>recState?recStop():recStart()));
  if(n)m.append(menuItem(ICON.wave,'recordings',()=>openPlayer()));
  m.append(menuItem(ICON.cards,'study',studyStart),menuItem(ICON.mark,'marks',marksModal),menuItem(ICON.timer,'timer',timerModal),menuItem(ICON.full,'focus',()=>toggleFocus(true)))}
-async function featBeforeClose(){if(study)studyEnd(true);closePlayer();if(recState)await recStop();if($('#editor').classList.contains('focus'))toggleFocus(false)}
+async function featBeforeClose(){if(study)studyEnd(true);closePlayer();if(recState)await recStop(true);if($('#editor').classList.contains('focus'))toggleFocus(false)}
 const recBtn=document.createElement('button');recBtn.className='iconbtn';recBtn.id='recBtn';recBtn.innerHTML=svg(ICON.mic);recBtn.onclick=()=>recState?recStop():recStart();
 const playBtn=document.createElement('button');playBtn.className='iconbtn';playBtn.id='playBtn';playBtn.innerHTML=svg(ICON.wave);playBtn.hidden=true;playBtn.onclick=()=>player?closePlayer():openPlayer();
 $('#zoomBtn').before(recBtn,playBtn);
