@@ -202,7 +202,7 @@ svg.mini{width:14px;height:14px;vertical-align:-2px}
 .card.pinned .thumb{box-shadow:0 0 0 2px var(--accent)}
 .pinb{position:absolute;top:8px;inset-inline-start:8px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center}
 .pinb svg{width:16px;height:16px}
-#sortBtn{height:44px;border-radius:12px;background:var(--surface)}
+#sortBtn,#pdfBtn{height:44px;border-radius:12px;background:var(--surface)}
 .addrow{display:flex;gap:8px}
 .addrow .field{flex:1;min-width:0}
 .addrow .primary{flex:none}
@@ -219,7 +219,7 @@ svg.mini{width:14px;height:14px;vertical-align:-2px}
  .lib-head{flex-wrap:nowrap;gap:4px}.brand{min-width:0;gap:8px}.brand small{white-space:nowrap}
  #langLbl{display:none}#langBtn{width:42px;padding:0;justify-content:center}
  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
- .search{min-width:0;flex-basis:100%}#sortBtn,#newBtn{flex:1;justify-content:center}
+ .search{min-width:0;flex-basis:100%}#sortBtn,#newBtn,#pdfBtn{flex:1;justify-content:center;padding:0 8px;white-space:nowrap}
  .modal{padding:16px}#modalBack{padding:12px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 #printArea{display:none}
@@ -239,6 +239,7 @@ svg.mini{width:14px;height:14px;vertical-align:-2px}
       <div class="lib-bar">
         <input class="search" id="search" type="search" data-i18n-ph="search" autocomplete="off">
         <button class="primary" id="newBtn"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="newNotebook"></span></button>
+        <button class="chip" id="pdfBtn"><svg class="i mini" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><span data-i18n="openPdf"></span></button>
       </div>
       <div class="grid" id="grid"></div>
       <div class="lib-foot"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-i18n="localNote"></span><button class="linkbtn" id="allBtn" data-i18n="backupAll"></button></div>
@@ -276,6 +277,7 @@ svg.mini{width:14px;height:14px;vertical-align:-2px}
 <div id="toast" hidden></div>
 <input type="file" id="fileImg" accept="image/*" hidden>
 <input type="file" id="filePdf" accept="application/pdf,.pdf" hidden>
+<input type="file" id="fileOpenPdf" accept="application/pdf,.pdf" hidden>
 <input type="file" id="fileJson" accept=".json,application/json" hidden>
 
 <script>
@@ -380,7 +382,13 @@ const erasing=new Set();
 let penSeen=false;
 const PAPER={white:'#ffffff',warm:'#fbf7ee',dark:'#1c2029'};
 const isDarkPaper=()=>board&&board.meta.paper==='dark';
-const paperColor=()=>PAPER[board?board.meta.paper:'white']||'#fff';
+const isPdfMode=()=>!!(board&&board.meta.mode==='pdf');
+const paperColor=()=>isPdfMode()?(isDarkUI()?'#2a2e38':'#dcdfe6'):PAPER[board?board.meta.paper:'white']||'#fff';
+const pdfBox=()=>unionBox(board.objs.filter(o=>o.t==='image'&&o.pdf))||unionBox(board.objs);
+function clampView(){if(!isPdfMode()||!W)return;const P=pdfBox();if(!P)return;const v=V(),m=16;
+ v.z=clamp(v.z,Math.min(1,(W-2*m)/P.w,(H-2*m)/P.h*4),10);const vw=W/v.z,vh=H/v.z,mz=m/v.z;
+ v.x=P.w+2*mz<=vw?P.x+P.w/2-vw/2:clamp(v.x,P.x-mz,P.x+P.w+mz-vw);
+ v.y=P.h+2*mz<=vh?P.y+P.h/2-vh/2:clamp(v.y,P.y-mz,P.y+P.h+mz-vh)}
 function inkColor(c,auto=true){if(!auto)return c;const dk=isDarkPaper();if(dk&&c==='#111111')return '#eceef3';if(!dk&&c==='#ffffff')return '#ffffff';return c}
 
 /* ================= geometry ================= */
@@ -542,10 +550,10 @@ const toWorld=(sx,sy)=>({x:sx/V().z+V().x,y:sy/V().z+V().y});
 let rafPending=false,lastZoomTxt='',lastBg='',dirtyBox=null,fullDirty=false;
 function requestRender(box){if(box&&box.w!=null&&!fullDirty){if(dirtyBox){const x0=Math.min(dirtyBox.x,box.x),y0=Math.min(dirtyBox.y,box.y),x1=Math.max(dirtyBox.x+dirtyBox.w,box.x+box.w),y1=Math.max(dirtyBox.y+dirtyBox.h,box.y+box.h);dirtyBox={x:x0,y:y0,w:x1-x0,h:y1-y0}}else dirtyBox={...box}}else{fullDirty=true;dirtyBox=null}
  if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;if(!board)return;const dbox=fullDirty?null:dirtyBox;fullDirty=false;dirtyBox=null;
- const bg=paperColor();if(bg!==lastBg){stage.style.background=bg;lastBg=bg}
+ clampView();const bg=paperColor();if(bg!==lastBg){stage.style.background=bg;lastBg=bg}
  usePatches=true;try{if(dbox)drawPartial(ctx,W,H,V(),DPR,dbox);else drawScene(ctx,W,H,V(),DPR)}finally{usePatches=false}renderLive();updateSelUI();const zt=Math.round(V().z*100)+'%';if(zt!==lastZoomTxt){$('#zoomBtn').textContent=zt;lastZoomTxt=zt}scheduleHires()})}
 function setZoomAt(z,sx,sy){const v=V(),w=toWorld(sx,sy);v.z=clamp(z,.03,10);v.x=w.x-sx/v.z;v.y=w.y-sy/v.z;requestRender();scheduleSave(false)}
-function fitContent(){const bb=unionBox(board.objs);const v=V();if(!bb){v.x=-W/2;v.y=-60;v.z=1;requestRender();return}
+function fitContent(){const v=V();if(isPdfMode()){const P=pdfBox();if(P){v.z=clamp((W-32)/P.w,.05,2);v.x=P.x+P.w/2-W/2/v.z;v.y=P.y-16/v.z;requestRender();scheduleSave(false);return}}const bb=unionBox(board.objs);if(!bb){v.x=-W/2;v.y=-60;v.z=1;requestRender();return}
  const m=40,z=clamp(Math.min((W-2*m)/bb.w,(H-2*m-80)/bb.h),.03,2);v.z=z;v.x=bb.x+bb.w/2-W/2/z;v.y=bb.y+bb.h/2-(H-70)/2/z;requestRender();scheduleSave(false)}
 /* ================= live layer ================= */
 let live=null;
@@ -839,18 +847,23 @@ async function runHires(){if(!board)return;if(live||gesture||selDrag||busy){sche
    if(token!==hiToken||!board){c.width=0;return}
    const old=patches.get(o.id);if(old)freePatch(old);patches.set(o.id,{c,x:x0,y:y0,w:x1-x0,h:y1-y0,sz:s,want:z});requestRender()}
   catch(e){if(e&&e.name==='RenderingCancelledException')return}}}
-$('#filePdf').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f||!board)return;toast(t('preparing'),0);busy=true;const items=[];
+$('#filePdf').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f&&board)importPdf(f)});
+async function importPdf(f){toast(t('preparing'),0);busy=true;const items=[];
  try{const lib=await pdfLib();const data=new Uint8Array(await f.arrayBuffer());const doc=await lib.getDocument({data,isEvalSupported:false}).promise;
-  const n=doc.numPages,origin=toWorld(W/2,0),gap=28;let y=toWorld(0,70).y,x0=null,pdfId=null;try{pdfId='a'+uid();await DB.putAsset({id:pdfId,blob:f})}catch(e){pdfId=null}
+  const n=doc.numPages,origin=isPdfMode()?{x:0}:toWorld(W/2,0),gap=28;let y=isPdfMode()?0:toWorld(0,70).y,x0=null,pdfId=null;try{pdfId='a'+uid();await DB.putAsset({id:pdfId,blob:f})}catch(e){pdfId=null}
   for(let i=1;i<=n;i++){toast(t('pdfLoading',{a:i,b:n}),0);const page=await doc.getPage(i);const vp1=page.getViewport({scale:1});const vp=page.getViewport({scale:Math.min(2,1600/vp1.width)});
    const c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);
    await page.render({canvasContext:cx,viewport:vp}).promise;const id=await saveCanvasAsset(c,'image/jpeg',.86);c.width=0;c.height=0;page.cleanup&&page.cleanup();
    if(x0==null){x0=origin.x-vp1.width/2;y=freeY(x0-gap,y,vp1.width+2*gap,n*(vp1.height+gap))}const o={id:uid(),t:'image',asset:id,x:x0,y,w:vp1.width,h:vp1.height,pdf:{name:f.name,page:i,file:pdfId,rs:vp.width/vp1.width}};items.push(o);board.objs.unshift(o);y+=vp1.height+gap;
    if(i===1){const v=V();v.z=clamp(Math.min((W-40)/o.w,1.4),.05,4);v.x=o.x+o.w/2-W/2/v.z;v.y=o.y-20/v.z}
    requestRender();await new Promise(r=>setTimeout(r,0))}
-  doc.destroy&&doc.destroy();hideToast();setTool('pen')}
+  doc.destroy&&doc.destroy();hideToast();setTool('pen');if(isPdfMode())fitContent()}
  catch(err){console.error(err);toast(t('pdfFail'))}
- finally{busy=false;if(items.length)pushOp({k:'add',items,back:true})}});
+ finally{busy=false;if(items.length)pushOp({k:'add',items,back:true})}}
+$('#pdfBtn').onclick=()=>$('#fileOpenPdf').click();
+$('#fileOpenPdf').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ const meta={id:uid(),name:await uniqueName(f.name.replace(/\.pdf$/i,'').trim()||t('defaultName')),tpl:'blank',paper:'white',mode:'pdf',created:Date.now(),updated:Date.now(),thumb:''};
+ await DB.put(meta,{id:meta.id,objs:[],view:null});await openBoard(meta.id);if(board&&board.meta.id===meta.id){await importPdf(f);if(!board.objs.length){toast(t('pdfFail'));await closeBoard();await DB.del(meta.id);renderLibrary()}}});
 /* first y at or below y0 where a w×h column is free of ink, so imported pages never land on top of writing */
 function freeY(x,y0,w,h){let y=y0;for(let k=0;k<60;k++){const r={x,y,w,h},hit=board.objs.filter(o=>overlaps(bbox(o),r));if(!hit.length)break;const bb=unionBox(hit);y=Math.max(y+1,bb.y+bb.h+60)}return y}
 /* ================= export ================= */
@@ -1056,8 +1069,8 @@ function openInsert(){const box=$('#opts');box.innerHTML='';box.dataset.k='inser
 function openMenu(){const m=$('#menu');m.innerHTML='';
  const sep=()=>{const d=document.createElement('div');d.className='menu-sep';return d},grid=items=>{const g=document.createElement('div');g.className='mgrid';g.append(...items);return g};
  m.append(lbl('tools'),grid([...featItems(),menuItem('<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/>','fit',fitContent)]),sep(),
-  lbl('paper'),chips(TPLS(),board.meta.tpl,v=>{board.meta.tpl=v;scheduleSave(true);requestRender();openMenu()}),
-  lbl('paperColor'),chips([['white',t('white')],['warm',t('warm')],['dark',t('dark')]],board.meta.paper,v=>{board.meta.paper=v;pencilPats.clear();scheduleSave(true);requestRender();openMenu()}),sep(),
+  ...(isPdfMode()?[]:[lbl('paper'),chips(TPLS(),board.meta.tpl,v=>{board.meta.tpl=v;scheduleSave(true);requestRender();openMenu()}),
+  lbl('paperColor'),chips([['white',t('white')],['warm',t('warm')],['dark',t('dark')]],board.meta.paper,v=>{board.meta.paper=v;pencilPats.clear();scheduleSave(true);requestRender();openMenu()}),sep()]),
   lbl('shareTitle'),grid([menuItem('<path d="M7 9V3h10v6M7 17H4v-7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v7h-3"/><rect x="7" y="14" width="10" height="7"/>','print',printModal),
    menuItem('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9.5 14.5L12 17l2.5-2.5"/>','exportPdf',()=>savePdf('all')),
    menuItem('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>','mPng',exportPng),
@@ -1219,7 +1232,7 @@ Object.assign(STR.ar,{rec:'تسجيل صوت',recStop:'إيقاف التسجيل
  marks:'العلامات',addMark:'احفظ هذا المكان',markName:'اسم العلامة (اختياري)',marksNone:'ما فيه علامات. احفظ أي مكان في الدفتر وارجع له بضغطة.',
  timer:'مؤقت المذاكرة',timerFocus:'تركيز',timerBreak:'استراحة',timerStop:'إنهاء المؤقت',timerPause:'إيقاف مؤقت',timerResume:'استكمال',timerPaused:'متوقف',timerDoneFocus:'خلص وقت التركيز، خذ استراحة {n} دقائق',timerDoneBreak:'خلصت الاستراحة، يلا نكمل',min:'{n} دقيقة',timerHint:'بعد كل جلسة تركيز تبدأ استراحة تلقائياً، والمؤقت يكمل حتى لو طلعت من الدفتر.',
  focus:'ملء الشاشة',exitFocus:'خروج من ملء الشاشة',copyClip:'نسخ (تقدر تلصقه في أي دفتر)',paste:'لصق',copied:'تم النسخ',pasted:'تم اللصق',
- pin:'تثبيت في الأعلى',unpin:'إلغاء التثبيت',nbN:'دفتر {n}',mPng:'تصدير صورة',mBackup:'نسخة احتياطية',shareTitle:'حفظ ومشاركة',settings:'الإعدادات',
+ pin:'تثبيت في الأعلى',unpin:'إلغاء التثبيت',nbN:'دفتر {n}',openPdf:'فتح PDF',mPng:'تصدير صورة',mBackup:'نسخة احتياطية',shareTitle:'حفظ ومشاركة',settings:'الإعدادات',
  backupAll:'حفظ نسخة احتياطية لكل الدفاتر',bkNever:'ما حفظت نسخة احتياطية لدفاترك إلى الآن.',bkDays:{one:'آخر نسخة احتياطية قبل يوم.',two:'آخر نسخة احتياطية قبل يومين.',few:'آخر نسخة احتياطية قبل {n} أيام.',many:'آخر نسخة احتياطية قبل {n} يوم.',other:'آخر نسخة احتياطية قبل {n} يوم.'},
  bkWhy:'الدفاتر محفوظة في هذا المتصفح فقط، ولو انمسحت بياناته تروح معها.',bkNow:'حفظ نسخة لكل الدفاتر',bkLater:'لاحقاً',importedN:{one:'تم استيراد دفتر واحد',two:'تم استيراد دفترين',few:'تم استيراد {n} دفاتر',many:'تم استيراد {n} دفتر',other:'تم استيراد {n} دفتر'},
  tour1t:'أهلاً في دفتر',tour1:'اكتب بالقلم أو بإصبعك على ورقة ما لها نهاية. حرّك الورقة بإصبعين وكبّرها وصغّرها بالقرص.',
@@ -1232,7 +1245,7 @@ Object.assign(STR.en,{rec:'Record audio',recStop:'Stop recording',recordings:'Re
  marks:'Bookmarks',addMark:'Bookmark this spot',markName:'Bookmark name (optional)',marksNone:'No bookmarks yet. Save any spot and jump back with one tap.',
  timer:'Study timer',timerFocus:'Focus',timerBreak:'Break',timerStop:'End timer',timerPause:'Pause',timerResume:'Resume',timerPaused:'Paused',timerDoneFocus:'Focus time is up. Take a {n} minute break',timerDoneBreak:'Break is over, back to work',min:'{n} min',timerHint:'A break starts automatically after each focus session, and the timer keeps running outside the notebook.',
  focus:'Full screen',exitFocus:'Exit full screen',copyClip:'Copy (paste into any notebook)',paste:'Paste',copied:'Copied',pasted:'Pasted',
- pin:'Pin to top',unpin:'Unpin',nbN:'Notebook {n}',mPng:'Export image',mBackup:'Backup',shareTitle:'Save & share',settings:'Settings',
+ pin:'Pin to top',unpin:'Unpin',nbN:'Notebook {n}',openPdf:'Open PDF',mPng:'Export image',mBackup:'Backup',shareTitle:'Save & share',settings:'Settings',
  backupAll:'Back up all notebooks',bkNever:'You have not backed up your notebooks yet.',bkDays:{one:'Last backup was 1 day ago.',other:'Last backup was {n} days ago.'},
  bkWhy:'Notebooks live only in this browser. If its data is cleared, they go with it.',bkNow:'Back up all notebooks',bkLater:'Later',importedN:{one:'Imported 1 notebook',other:'Imported {n} notebooks'},
  tour1t:'Welcome to Daftar',tour1:'Write with a pen or your finger on a page with no edges. Move it with two fingers and pinch to zoom.',
