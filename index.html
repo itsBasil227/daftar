@@ -239,6 +239,11 @@ svg.mini{width:14px;height:14px;vertical-align:-2px}
 .pgind{position:absolute;top:10px;inset-inline-end:10px;z-index:6;display:flex;align-items:center;gap:2px;padding:3px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);font-size:13px;font-variant-numeric:tabular-nums}
 .pgind .iconbtn{width:32px;height:32px;border-radius:9px}.pgind span{min-width:52px;text-align:center;font-weight:600}
 #editor.focus .pgind{top:62px}
+#findBar{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:2px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);max-width:calc(100% - 20px);box-sizing:border-box}
+#findBar input{width:210px;min-width:0;flex:1;height:34px;border:0;background:transparent;color:var(--fg);font:inherit;font-size:15px;padding:0 8px;outline:none}
+#findBar .cnt{font-size:12.5px;color:var(--muted);white-space:nowrap;padding:0 6px;font-variant-numeric:tabular-nums}
+#findBar .iconbtn{width:34px;height:34px;border-radius:9px;flex:none}
+#editor.focus #findBar{top:62px}
 #printArea{display:none}
 .prprev{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.prprev img{height:120px;flex:none;border:1px solid var(--line);border-radius:6px;background:#fff}
 @media print{@page{margin:10mm}html,body{height:auto!important;overflow:visible!important;background:#fff!important}#app,#pills,#toast,#modalBack,#ctx{display:none!important}#printArea{display:block!important}#printArea .pp{page-break-after:always;break-after:page;display:flex;justify-content:center}#printArea .pp:last-child{page-break-after:auto;break-after:auto}#printArea img{max-width:100%;max-height:calc(100vh - 20mm);object-fit:contain}}
@@ -560,13 +565,13 @@ function drawScene(c,W,H,v,dpr,objs=board.objs){drawZ=v.z*dpr;c.setTransform(dpr
  c.setTransform(dpr*v.z,0,0,dpr*v.z,-v.x*v.z*dpr,-v.y*v.z*dpr);const vb={x:v.x,y:v.y,w:W/v.z,h:H/v.z};
  const clipPg=pageClipOn();if(clipPg)clipToPage(c,v.z);
  if(isPaged())drawPages(c,vb.x,vb.y,vb.x+vb.w,vb.y+vb.h,v.z);else drawPattern(c,vb,v.z,board.meta.tpl);
- drawList(c,objs,vb.x,vb.y,vb.x+vb.w,vb.y+vb.h);if(clipPg)c.restore()}
+ drawList(c,objs,vb.x,vb.y,vb.x+vb.w,vb.y+vb.h);if(usePatches)drawHits(c,v.z,vb.x,vb.y,vb.x+vb.w,vb.y+vb.h);if(clipPg)c.restore()}
 function drawPartial(c,W,H,v,dpr,box){const m=3/v.z;let x0=box.x-m,y0=box.y-m,x1=box.x+box.w+m,y1=box.y+box.h+m;
  const vx0=v.x,vy0=v.y,vx1=v.x+W/v.z,vy1=v.y+H/v.z;x0=Math.max(x0,vx0);y0=Math.max(y0,vy0);x1=Math.min(x1,vx1);y1=Math.min(y1,vy1);if(x1<=x0||y1<=y0)return;
  drawZ=v.z*dpr;c.save();c.setTransform(dpr*v.z,0,0,dpr*v.z,-v.x*v.z*dpr,-v.y*v.z*dpr);c.beginPath();c.rect(x0,y0,x1-x0,y1-y0);c.clip();
  c.fillStyle=paperColor();c.fillRect(x0,y0,x1-x0,y1-y0);const vb={x:x0,y:y0,w:x1-x0,h:y1-y0};
  if(pageClipOn())clipToPage(c,v.z,true);if(isPaged())drawPages(c,x0,y0,x1,y1,v.z);else drawPattern(c,vb,v.z,board.meta.tpl);
- drawList(c,board.objs,x0,y0,x1,y1);c.restore()}
+ drawList(c,board.objs,x0,y0,x1,y1);if(usePatches)drawHits(c,v.z,x0,y0,x1,y1);c.restore()}
 /* ================= canvas & camera ================= */
 const stage=$('#stage'),cv=$('#board'),lv=$('#live'),tp=$('#tip'),ctx=cv.getContext('2d'),lctx=lv.getContext('2d'),tctx=tp.getContext('2d');
 let W=0,H=0,DPR=1,stageRect={left:0,top:0};
@@ -586,7 +591,7 @@ function fitContent(){const v=V();if(isPaged()){const i=curPage(),r=pageRect(i);
  const m=40,z=clamp(Math.min((W-2*m)/bb.w,(H-2*m-80)/bb.h),.03,2);v.z=z;v.x=bb.x+bb.w/2-W/2/z;v.y=bb.y+bb.h/2-(H-70)/2/z;requestRender();scheduleSave(false)}
 /* ================= live layer ================= */
 let live=null;
-let laserPts=[],laserRaf=0,liveRaf=0,liveClearTok=0,liveHold=false;
+const LASER_MS=2000;let laserPts=[],laserRaf=0,liveRaf=0,liveClearTok=0,liveHold=false;
 function setT(c){const v=V();c.setTransform(DPR*v.z,0,0,DPR*v.z,-v.x*v.z*DPR,-v.y*v.z*DPR)}
 function clearC(c){c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,c.canvas.width,c.canvas.height)}
 function requestLive(){if(liveRaf)return;liveRaf=requestAnimationFrame(()=>{liveRaf=0;if(board)renderLive()})}
@@ -606,10 +611,10 @@ function renderLive(){if(!board)return;if(liveHold&&!live&&!laserPts.length)retu
   if(L.mode==='lasso'&&L.poly.length>2){tctx.save();tctx.setLineDash([6/v.z,5/v.z]);tctx.lineWidth=1.5/v.z;tctx.strokeStyle=L.col||'#2a46c4';tctx.fillStyle='rgba(42,70,196,.06)';tctx.beginPath();tctx.moveTo(L.poly[0],L.poly[1]);for(let i=2;i<L.poly.length;i+=2)tctx.lineTo(L.poly[i],L.poly[i+1]);tctx.closePath();tctx.fill();tctx.stroke();tctx.restore()}
   if(L.mode==='erase'&&L.cur){tctx.save();tctx.lineWidth=1.2/v.z;tctx.strokeStyle='rgba(120,130,150,.9)';tctx.fillStyle='rgba(120,130,150,.12)';tctx.beginPath();tctx.arc(L.cur.x,L.cur.y,S.eraser.size/2/v.z,0,Math.PI*2);tctx.fill();tctx.stroke();tctx.restore()}}
  if(laserPts.length){const now=performance.now();tctx.save();tctx.lineCap='round';tctx.lineJoin='round';
-  for(let i=1;i<laserPts.length;i++){const a=laserPts[i-1],b=laserPts[i],age=(now-b.t)/700;if(age>=1||b.brk)continue;tctx.globalAlpha=1-age;tctx.strokeStyle='#ff2d55';tctx.lineWidth=(6*(1-age)+2)/v.z;tctx.beginPath();tctx.moveTo(a.x,a.y);tctx.lineTo(b.x,b.y);tctx.stroke()}
-  const last=laserPts[laserPts.length-1];if(now-last.t<700&&L&&L.mode==='laser'){tctx.globalAlpha=1;tctx.fillStyle='#ff2d55';tctx.shadowColor='#ff2d55';tctx.shadowBlur=14;tctx.beginPath();tctx.arc(last.x,last.y,6/v.z,0,Math.PI*2);tctx.fill()}
+  for(let i=1;i<laserPts.length;i++){const a=laserPts[i-1],b=laserPts[i],age=(now-b.t)/LASER_MS;if(age>=1||b.brk)continue;tctx.globalAlpha=age<.6?1:1-(age-.6)/.4;tctx.strokeStyle='#ff2d55';tctx.lineWidth=(6*(1-age)+2)/v.z;tctx.beginPath();tctx.moveTo(a.x,a.y);tctx.lineTo(b.x,b.y);tctx.stroke()}
+  const last=laserPts[laserPts.length-1];if(now-last.t<LASER_MS&&L&&L.mode==='laser'){tctx.globalAlpha=1;tctx.fillStyle='#ff2d55';tctx.shadowColor='#ff2d55';tctx.shadowBlur=14;tctx.beginPath();tctx.arc(last.x,last.y,6/v.z,0,Math.PI*2);tctx.fill()}
   tctx.restore()}}
-function laserLoop(){laserPts=laserPts.filter(p=>performance.now()-p.t<700);renderLive();if(laserPts.length||(live&&live.mode==='laser'))laserRaf=requestAnimationFrame(laserLoop);else laserRaf=0}
+function laserLoop(){laserPts=laserPts.filter(p=>performance.now()-p.t<LASER_MS);renderLive();if(laserPts.length||(live&&live.mode==='laser'))laserRaf=requestAnimationFrame(laserLoop);else laserRaf=0}
 /* ================= history ================= */
 function pushOp(op,fast){undoStack.push(op);if(undoStack.length>300)undoStack.shift();redoStack=[];changed(fast)}
 function applyOp(op,dir){
@@ -856,12 +861,18 @@ async function assetFromBlob(blob,im){const own=!im;if(!im)im=await decode(blob)
  const sw=Math.min(SMALL_W,nw),sh=Math.max(1,Math.round(nh*sw/nw));const s=document.createElement('canvas');s.width=sw;s.height=sh;const sx=s.getContext('2d');sx.imageSmoothingQuality='high';sx.drawImage(im,0,0,sw,sh);
  const png=/png|gif|webp/.test(blob.type||'');const small=await toBlob(s,png?'image/png':'image/jpeg',.85);if(own)freeImg(im);
  const id='a'+uid();await DB.putAsset({id,blob,small});getBmp(id).small=s;return id}
-$('#fileImg').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f||!board)return;busy=true;
+$('#fileImg').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)insertImageFile(f)});
+async function insertImageFile(f,at){if(!board||busy)return;busy=true;
  try{const im=await decode(f);const nw=im.naturalWidth||im.width,nh=im.naturalHeight||im.height,sc=Math.min(1,2400/Math.max(nw,nh));let id;
   if(sc<1||!/^image\/(png|jpeg|webp|gif)$/.test(f.type)){const c=document.createElement('canvas');c.width=Math.round(nw*sc);c.height=Math.round(nh*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);id=await saveCanvasAsset(c,f.type==='image/png'?'image/png':'image/jpeg',.88);c.width=0}
   else id=await assetFromBlob(f,im);
-  freeImg(im);const z=V().z,w=Math.min(nw,W*.6)/z,h=w*nh/nw,p=placeCenter(w,h);const o={id:uid(),t:'image',asset:id,x:p.x,y:p.y,w,h};addObjs([o]);setTool('lasso');setSel([o.id])}
- catch(err){toast(t('imgFail'))}finally{busy=false}});
+  freeImg(im);const z=V().z,w=Math.min(nw,W*.6)/z,h=w*nh/nw,p=at?{x:at.x-w/2,y:at.y-h/2}:placeCenter(w,h);const o={id:uid(),t:'image',asset:id,x:p.x,y:p.y,w,h};addObjs([o]);setTool('lasso');setSel([o.id])}
+ catch(err){toast(t('imgFail'))}finally{busy=false}}
+document.addEventListener('paste',e=>{if(!board||!$('#modalBack').hidden||study)return;const tg=e.target;if(tg&&(tg.isContentEditable||/^(INPUT|TEXTAREA)$/.test(tg.tagName)))return;
+ const f=[...(e.clipboardData&&e.clipboardData.files||[])].find(x=>/^image\//.test(x.type));if(f){e.preventDefault();insertImageFile(f)}else if(LS.get('clip',null)){e.preventDefault();pasteClip()}});
+stage.addEventListener('dragover',e=>{if(board&&e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+stage.addEventListener('drop',e=>{if(!board)return;e.preventDefault();const fs=[...e.dataTransfer.files],p=sp(e),w=toWorld(p.x,p.y),img=fs.find(x=>/^image\//.test(x.type)),pdf=fs.find(x=>x.type==='application/pdf'||/\.pdf$/i.test(x.name));
+ if(img)insertImageFile(img,w);else if(pdf&&!busy)importPdf(pdf)});
 const libs={};
 function loadScript(src){return libs[src]||(libs[src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>{delete libs[src];rej(new Error('load'))};document.head.appendChild(s)}))}
 const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',PDFW='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',JSPDF='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
@@ -896,7 +907,7 @@ async function importPdf(f){toast(t('preparing'),0);busy=true;const items=[];
    if(x0==null){x0=origin.x-vp1.width/2;y=freeY(x0-gap,y,vp1.width+2*gap,n*(vp1.height+gap))}const o={id:uid(),t:'image',asset:id,x:x0,y,w:vp1.width,h:vp1.height,pdf:{name:f.name,page:i,file:pdfId,rs:vp.width/vp1.width}};items.push(o);board.objs.unshift(o);y+=vp1.height+gap;
    if(i===1){const v=V();v.z=clamp(Math.min((W-40)/o.w,1.4),.05,4);v.x=o.x+o.w/2-W/2/v.z;v.y=o.y-20/v.z}
    requestRender();await new Promise(r=>setTimeout(r,0))}
-  doc.destroy&&doc.destroy();hideToast();setTool('pen');if(isPdfMode())fitContent()}
+  doc.destroy&&doc.destroy();hideToast();setTool('pen');if(isPdfMode())fitContent();findUI()}
  catch(err){console.error(err);toast(t('pdfFail'))}
  finally{busy=false;if(items.length)pushOp({k:'add',items,back:true})}}
 $('#pdfBtn').onclick=()=>$('#fileOpenPdf').click();
@@ -924,6 +935,10 @@ async function preload(objs,scale,region){for(const o of objs)if(o.t==='image'&&
 async function exportPng(){const bb=unionBox(board.objs);if(!bb){toast(t('emptyBoard'));return}const m=40,b={x:bb.x-m,y:bb.y-m,w:bb.w+2*m,h:bb.h+2*m};
  const s=Math.min(2,4096/Math.max(b.w,b.h));toast(t('preparing'),0);pinFull=true;
  try{await preload(board.objs,s);const c=renderRegion(b,s);const bl=await toBlob(c,'image/png');c.width=0;hideToast();await offerFile(fname('png'),bl)}catch(e){toast(t('exportFail'))}finally{pinFull=false;evict()}}
+function currentPageRegion(){if(isPaged())return pageRect(curPage());const c=toWorld(W/2,H/2);let best=null,bd=Infinity;
+ for(const o of board.objs)if(o.t==='image'&&o.pdf){const dx=Math.max(o.x-c.x,0,c.x-o.x-o.w),dy=Math.max(o.y-c.y,0,c.y-o.y-o.h),d=dx*dx+dy*dy;if(d<bd){bd=d;best=o}}return best&&{x:best.x,y:best.y,w:best.w,h:best.h}}
+async function exportPagePng(){const r=currentPageRegion();if(!r)return exportPng();const s=Math.min(3,4096/Math.max(r.w,r.h));toast(t('preparing'),0);pinFull=true;
+ try{await preload(board.objs,s,r);const c=renderRegion(r,s);const bl=await toBlob(c,'image/png');c.width=0;hideToast();await offerFile(fname('png'),bl)}catch(e){console.error(e);toast(t('exportFail'))}finally{pinFull=false;evict()}}
 async function exportPdf(){const bb=unionBox(board.objs);if(!bb){toast(t('emptyBoard'));return}toast(t('preparing'),0);
  try{await loadScript(JSPDF);const{jsPDF}=window.jspdf;const pages=board.objs.filter(o=>o.t==='image'&&o.pdf).sort((a,b)=>a.y-b.y||a.x-b.x);let doc=null;
   const add=(region,scale,w,h)=>{const c=renderRegion(region,scale);const o=w>h?'l':'p';if(!doc)doc=new jsPDF({orientation:o,unit:'pt',format:[w,h]});else doc.addPage([w,h],o);doc.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,w,h);c.width=0};
@@ -1114,7 +1129,7 @@ function openMenu(){const m=$('#menu');m.innerHTML='';
   lbl('paperColor'),chips([['white',t('white')],['warm',t('warm')],['dark',t('dark')]],board.meta.paper,v=>{board.meta.paper=v;pencilPats.clear();scheduleSave(true);requestRender();openMenu()}),sep()]),
   lbl('shareTitle'),grid([menuItem('<path d="M7 9V3h10v6M7 17H4v-7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v7h-3"/><rect x="7" y="14" width="10" height="7"/>','print',printModal),
    menuItem('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9.5 14.5L12 17l2.5-2.5"/>','exportPdf',()=>savePdf('all')),
-   menuItem('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>','mPng',exportPng),
+   menuItem('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>','mPng',exportPng),...(isPaged()||board.objs.some(o=>o.t==='image'&&o.pdf)?[menuItem('<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="10" cy="9" r="1.6"/><path d="M19 15l-4-4-8 8"/>','pagePng',exportPagePng)]:[]),
    menuItem('<path d="M12 3v12M7 10l5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>','mBackup',()=>exportBackup(board.meta,board.objs))]),sep(),
   lbl('settings'),toggleRow('penOnly',S.penOnly||penSeen,v=>{S.penOnly=v;if(!v){penSeen=false;LS.set('penSeen',false)}saveSettings()}),hint('penOnlyHint'),toggleRow('twoFinger',S.twoFingerUndo,v=>{S.twoFingerUndo=v;saveSettings()}),
   toggleRow('theme',isDarkUI(),v=>{themePref=v?'dark':'light';LS.set('theme',themePref);applyTheme()}),
@@ -1268,7 +1283,7 @@ async function seed(){if(LS.get('seeded',false))return;const metas=await DB.meta
  const objs=sampleObjs();await DB.put(meta,{id:meta.id,objs,view:null});LS.set('seeded',true)}
 
 /* ================= features: synced audio, study cards, bookmarks, timer, focus, clipboard, library ================= */
-Object.assign(STR.ar,{rec:'تسجيل صوت',recStop:'إيقاف التسجيل',recordings:'التسجيلات',recNone:'ما فيه تسجيلات في هذا الدفتر.',recNoMic:'ما قدرنا نوصل للمايك. اسمح للمتصفح يستخدمه.',recUnsupported:'المتصفح هذا ما يدعم التسجيل.',recSaved:'تم حفظ التسجيل',recN:'تسجيل {n}',recDel:'حذف التسجيل',recDelQ:'يُحذف هذا التسجيل نهائياً، والكتابة تبقى.',recBusy:'أوقف التسجيل أول',recCanceled:'تم إلغاء التسجيل لأنك طلعت من الدفتر',recStoppedLeave:'تم إيقاف التسجيل وحفظه في «{n}»',
+Object.assign(STR.ar,{rec:'تسجيل صوت',recStop:'إيقاف التسجيل',recordings:'التسجيلات',recNone:'ما فيه تسجيلات في هذا الدفتر.',recNoMic:'ما قدرنا نوصل للمايك. اسمح للمتصفح يستخدمه.',recUnsupported:'المتصفح هذا ما يدعم التسجيل.',recSaved:'تم حفظ التسجيل. اضغط على أي كتابة كتبتها وقت التسجيل (بأداة التحريك أو بإصبعك) وتسمع من نفس اللحظة.',recN:'تسجيل {n}',recDel:'حذف التسجيل',recDelQ:'يُحذف هذا التسجيل نهائياً، والكتابة تبقى.',recBusy:'أوقف التسجيل أول',recCanceled:'تم إلغاء التسجيل لأنك طلعت من الدفتر',recStoppedLeave:'تم إيقاف التسجيل وحفظه في «{n}»',
  playHint:'بأداة التحريك ✋ اضغط على أي كتابة تسمع اللي انقال وقتها. الكتابة اللي بعد اللحظة الحالية تظهر باهتة.',play:'تشغيل / إيقاف مؤقت',back10:'رجوع ١٠ ثواني',fwd10:'تقديم ١٠ ثواني',close:'إغلاق',
  study:'مراجعة البطاقات',studyNone:'ما فيه أشرطة مراجعة. غطِّ الإجابات بأداة الشريط أول.',reveal:'اكشف',again:'ما عرفتها',good:'عرفتها',easy:'سهلة',studyDone:'خلصت المراجعة: عرفت {a} من {b}',studyEnd:'إنهاء المراجعة',
  marks:'العلامات',addMark:'احفظ هذا المكان',markName:'اسم العلامة (اختياري)',marksNone:'ما فيه علامات. احفظ أي مكان في الدفتر وارجع له بضغطة.',
@@ -1276,6 +1291,7 @@ Object.assign(STR.ar,{rec:'تسجيل صوت',recStop:'إيقاف التسجيل
  focus:'ملء الشاشة',exitFocus:'خروج من ملء الشاشة',copyClip:'نسخ (تقدر تلصقه في أي دفتر)',paste:'لصق',copied:'تم النسخ',pasted:'تم اللصق',
  pin:'تثبيت في الأعلى',unpin:'إلغاء التثبيت',nbN:'دفتر {n}',openPdf:'فتح PDF',viewMode:'طريقة العرض',vInfinite:'لوحة لا نهائية',vScroll:'صفحات متصلة',vSingle:'صفحة صفحة',pages:'الصفحات',pageTpl:'قالب هذه الصفحة',tplAll:'طبّقه على كل الصفحات',
  addPage:'إضافة صفحة بعدها',dupPage:'نسخ الصفحة',delPage:'حذف الصفحة',pageDeleted:'انحذفت الصفحة، وتقدر تتراجع',prevPage:'الصفحة السابقة',nextPage:'الصفحة التالية',movePage:'اسحب لترتيب الصفحة',newPage:'صفحة جديدة',
+ find:'بحث في نص الـPDF',findPh:'ابحث في الملف…',findNone:'ما فيه نتائج',findPrep:'نجهّز البحث {a}/{b}',findNoText:'الملف صور بدون نص',prevHit:'النتيجة السابقة',nextHit:'النتيجة التالية',pagePng:'صورة هذه الصفحة PNG',
  space:'إدراج مسافة',spaceHint:'اسحب لتحت من أي مكان: كل اللي تحت الخط ينزل ويفتح مسافة. واسحب لفوق تشيل المسافة الفاضية.',mPng:'تصدير صورة',mBackup:'نسخة احتياطية',shareTitle:'حفظ ومشاركة',settings:'الإعدادات',
  backupAll:'حفظ نسخة احتياطية لكل الدفاتر',bkNever:'ما حفظت نسخة احتياطية لدفاترك إلى الآن.',bkDays:{one:'آخر نسخة احتياطية قبل يوم.',two:'آخر نسخة احتياطية قبل يومين.',few:'آخر نسخة احتياطية قبل {n} أيام.',many:'آخر نسخة احتياطية قبل {n} يوم.',other:'آخر نسخة احتياطية قبل {n} يوم.'},
  bkWhy:'الدفاتر محفوظة في هذا المتصفح فقط، ولو انمسحت بياناته تروح معها.',bkNow:'حفظ نسخة لكل الدفاتر',bkLater:'لاحقاً',importedN:{one:'تم استيراد دفتر واحد',two:'تم استيراد دفترين',few:'تم استيراد {n} دفاتر',many:'تم استيراد {n} دفتر',other:'تم استيراد {n} دفتر'},
@@ -1283,7 +1299,7 @@ Object.assign(STR.ar,{rec:'تسجيل صوت',recStop:'إيقاف التسجيل
  tour2t:'شريط الأدوات',tour2:'اختر أداة من الشريط. الأداة المختارة عليها سهم صغير: اضغطها مرة ثانية تطلع خياراتها مثل اللون والسماكة. واسحب النقاط الست لتحريك الشريط.',
  tour3t:'للمذاكرة',tour3:'غطِّ الإجابات بشريط المراجعة وراجعها كبطاقات، وسجّل الشرح وأنت تكتب. تلقاها كلها في قائمة ⋯ فوق.',
  tour4t:'دفاترك عندك',tour4:'كل شي محفوظ على هذا الجهاز بدون إنترنت. احفظ نسخة احتياطية بين فترة وثانية من أسفل المكتبة.',tourSkip:'تخطي',tourNext:'التالي',tourGo:'يلا نبدأ',sortRecent:'الأحدث',sortName:'الاسم',margin:'بهامش',music:'نوتة',iso:'متساوية',tools:'أدوات'});
-Object.assign(STR.en,{rec:'Record audio',recStop:'Stop recording',recordings:'Recordings',recNone:'No recordings in this notebook.',recNoMic:'Could not access the microphone. Allow it in the browser.',recUnsupported:'This browser cannot record audio.',recSaved:'Recording saved',recN:'Recording {n}',recDel:'Delete recording',recDelQ:'This recording will be deleted for good. Your ink stays.',recBusy:'Stop the recording first',recCanceled:'Recording canceled because you left the notebook',recStoppedLeave:'Recording stopped and saved in “{n}”',
+Object.assign(STR.en,{rec:'Record audio',recStop:'Stop recording',recordings:'Recordings',recNone:'No recordings in this notebook.',recNoMic:'Could not access the microphone. Allow it in the browser.',recUnsupported:'This browser cannot record audio.',recSaved:'Recording saved. Tap anything you wrote while recording (with Pan or your finger) to hear that moment.',recN:'Recording {n}',recDel:'Delete recording',recDelQ:'This recording will be deleted for good. Your ink stays.',recBusy:'Stop the recording first',recCanceled:'Recording canceled because you left the notebook',recStoppedLeave:'Recording stopped and saved in “{n}”',
  playHint:'With the Pan tool ✋ tap any ink to hear what was said at that moment. Ink written after the playhead is faded.',play:'Play / pause',back10:'Back 10 seconds',fwd10:'Forward 10 seconds',close:'Close',
  study:'Review cards',studyNone:'No study tapes yet. Cover answers with the tape tool first.',reveal:'Reveal',again:'Missed',good:'Got it',easy:'Easy',studyDone:'Review done: {a} of {b} correct',studyEnd:'End review',
  marks:'Bookmarks',addMark:'Bookmark this spot',markName:'Bookmark name (optional)',marksNone:'No bookmarks yet. Save any spot and jump back with one tap.',
@@ -1291,6 +1307,7 @@ Object.assign(STR.en,{rec:'Record audio',recStop:'Stop recording',recordings:'Re
  focus:'Full screen',exitFocus:'Exit full screen',copyClip:'Copy (paste into any notebook)',paste:'Paste',copied:'Copied',pasted:'Pasted',
  pin:'Pin to top',unpin:'Unpin',nbN:'Notebook {n}',openPdf:'Open PDF',viewMode:'View',vInfinite:'Infinite canvas',vScroll:'Scrolling pages',vSingle:'One page at a time',pages:'Pages',pageTpl:'This page template',tplAll:'Apply to all pages',
  addPage:'Add a page after',dupPage:'Duplicate page',delPage:'Delete page',pageDeleted:'Page deleted. You can undo it.',prevPage:'Previous page',nextPage:'Next page',movePage:'Drag to reorder',newPage:'New page',
+ find:'Search PDF text',findPh:'Search the file…',findNone:'No results',findPrep:'Preparing {a}/{b}',findNoText:'Scanned file, no text',prevHit:'Previous result',nextHit:'Next result',pagePng:'This page as PNG',
  space:'Insert space',spaceHint:'Drag down anywhere: everything below the line moves down to make room. Drag up to remove empty space.',mPng:'Export image',mBackup:'Backup',shareTitle:'Save & share',settings:'Settings',
  backupAll:'Back up all notebooks',bkNever:'You have not backed up your notebooks yet.',bkDays:{one:'Last backup was 1 day ago.',other:'Last backup was {n} days ago.'},
  bkWhy:'Notebooks live only in this browser. If its data is cleared, they go with it.',bkNow:'Back up all notebooks',bkLater:'Later',importedN:{one:'Imported 1 notebook',other:'Imported {n} notebooks'},
@@ -1329,7 +1346,7 @@ async function recStop(leaving){const st=recState;if(!st)return;recState=null;
  if(!blob.size||dur<600||!st.board)return;
  try{await DB.putAsset({id:st.id,blob})}catch(e){return}
  const b=st.board;b.meta.recs=[...(b.meta.recs||[]),{id:st.id,dur,created:st.created}];
- if(board===b)scheduleSave(true);else await DB.put({...b.meta});featUI();toast(leaving?t('recStoppedLeave',{n:b.meta.name}):t('recSaved'),leaving?4500:2400)}
+ if(board===b)scheduleSave(true);else await DB.put({...b.meta});featUI();toast(leaving?t('recStoppedLeave',{n:b.meta.name}):t('recSaved'),4500)}
 const curMs=()=>player?player.audio.currentTime*1000:0;
 async function openPlayer(recId){if(!board)return;if(recState){toast(t('recBusy'));return}
  const recs=board.meta.recs||[];if(!recs.length){toast(t('recNone'));return}
@@ -1358,8 +1375,8 @@ function buildPlayer(){let el=$('#player');if(!el){el=document.createElement('di
 function playerState(){const p=player;if(!p||!p.pb)return;const ms=Math.min(curMs(),p.rec.dur);p.pb.innerHTML=svg(p.audio.paused?ICON.play:ICON.pause);if(document.activeElement!==p.range)p.range.value=ms;p.tm.textContent=fmtT(ms)+' / '+fmtT(p.rec.dur)}
 function delRecModal(){if(!player)return;const id=player.rec.id,p=document.createElement('p');p.style.margin='0';p.style.color='var(--muted)';p.textContent=t('recDelQ');
  modal(t('recDel'),p,[[t('cancel'),'ghost'],[t('delete'),'dangerbtn',()=>{closePlayer();board.meta.recs=(board.meta.recs||[]).filter(r=>r.id!==id);scheduleSave(true);featUI()}]])}
-function seekTap(w){if(!player)return false;const o=pickAt(w);if(!o||!o.rec)return false;const rec=(board.meta.recs||[]).find(r=>r.id===o.rec.id);if(!rec)return false;
- const go=()=>seekTo(o.rec.t-1500,true);if(player.rec.id!==rec.id)openPlayer(rec.id).then(go);else go();return true}
+function seekTap(w){if(recState)return false;const o=pickAt(w);if(!o||!o.rec)return false;const rec=(board.meta.recs||[]).find(r=>r.id===o.rec.id);if(!rec)return false;
+ const go=()=>seekTo(o.rec.t-1500,true);if(!player||player.rec.id!==rec.id)Promise.resolve(openPlayer(rec.id)).then(go);else go();return true}
 
 /* ---------- study cards from tapes (spaced repetition) ---------- */
 let study=null;const DAYS=[0,1,3,7,14,30,60];
@@ -1428,7 +1445,7 @@ function pasteClip(){const objs=LS.get('clip',null);if(!board||!Array.isArray(ob
  const out=objs.map(o=>({...translate(o,dx,dy),id:uid()}));addObjs(out);setTool('lasso');setSel(out.map(o=>o.id));toast(t('pasted'),1200)}
 window.addEventListener('keydown',e=>{if(!board||!$('#modalBack').hidden)return;const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT')return;const mod=e.ctrlKey||e.metaKey,k=(e.key||'').toLowerCase();
  if(study){if(e.key===' '||e.key==='Enter'){e.preventDefault();studyReveal()}else if(['1','2','3'].includes(e.key))studyGrade(+e.key-1);return}
- if(mod&&k==='c'&&sel.length){e.preventDefault();copyClip()}else if(mod&&k==='v'&&LS.get('clip',null)){e.preventDefault();pasteClip()}});
+ if(mod&&k==='c'&&sel.length){e.preventDefault();copyClip()}else if(mod&&k==='f'&&hasPdfText()){e.preventDefault();findOpen()}});
 
 /* ---------- library: pins, sort, text search ---------- */
 let libSortMode=LS.get('sort','recent');
@@ -1443,7 +1460,7 @@ function decorateCard(c,m){const th=c.querySelector('.thumb');if(m.pin){c.classL
 function featItems(){const n=(board.meta.recs||[]).length,a=[menuItem(ICON.mic,recState?'recStop':'rec',()=>recState?recStop():recStart())];
  if(n)a.push(menuItem(ICON.wave,'recordings',()=>openPlayer()));
  a.push(menuItem(ICON.cards,'study',studyStart),menuItem(ICON.mark,'marks',marksModal),menuItem(ICON.timer,'timer',timerModal),menuItem(ICON.full,'focus',()=>toggleFocus(true)));return a}
-async function featBeforeClose(){if(study)studyEnd(true);closePlayer();if(recState)await recStop(true);if($('#editor').classList.contains('focus'))toggleFocus(false)}
+async function featBeforeClose(){findClose();if(study)studyEnd(true);closePlayer();if(recState)await recStop(true);if($('#editor').classList.contains('focus'))toggleFocus(false)}
 const recBtn=document.createElement('button');recBtn.className='iconbtn';recBtn.id='recBtn';recBtn.innerHTML=svg(ICON.mic);recBtn.onclick=()=>recState?recStop():recStart();
 const playBtn=document.createElement('button');playBtn.className='iconbtn';playBtn.id='playBtn';playBtn.innerHTML=svg(ICON.wave);playBtn.hidden=true;playBtn.onclick=()=>player?closePlayer():openPlayer();
 $('#zoomBtn').before(recBtn,playBtn);
@@ -1452,7 +1469,7 @@ const sortBtn=document.createElement('button');sortBtn.className='chip';sortBtn.
 function featLang(){const a=(el,k)=>{el.title=t(k);el.setAttribute('aria-label',t(k))};a(recBtn,recState?'recStop':'rec');a(playBtn,'recordings');a(exitF,'exitFocus');
  sortBtn.innerHTML=svg('<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>','i mini')+'<span>'+t(libSortMode==='name'?'sortName':'sortRecent')+'</span>';
  if(player)buildPlayer();if(study)renderStudy();renderPills()}
-function featUI(){pgUI();if(board){recBtn.classList.toggle('recording',!!recState);playBtn.hidden=!(board.meta.recs||[]).length||!!recState;playBtn.classList.toggle('on',!!player)}featLang()}
+function featUI(){pgUI();findUI();if(board){recBtn.classList.toggle('recording',!!recState);playBtn.hidden=!(board.meta.recs||[]).length||!!recState;playBtn.classList.toggle('on',!!player)}featLang()}
 
 /* ---------- pages: A4-shaped pages stacked on the canvas, a template per page ---------- */
 const PG_W=800,PG_H=1131,PG_GAP=40;
@@ -1544,6 +1561,53 @@ function bindPageDrag(grip,d,i){let st=null;
   items.forEach((x,k)=>{x.style.transform=k>=to&&k<i?'translateY('+(d.offsetHeight+14)+'px)':k<to&&k>=i?'translateY('+(-(d.offsetHeight+14))+'px)':''})});
  const end=e=>{if(!st)return;const s0=st;st=null;d.classList.remove('drag');d.parentNode&&d.parentNode.querySelectorAll('.pgt').forEach(x=>x.style.transform='');if(s0.on&&e.type!=='pointercancel'&&s0.to!==i)movePage(i,s0.to)};
  grip.addEventListener('pointerup',end);grip.addEventListener('pointercancel',end);grip.addEventListener('click',e=>e.stopPropagation())}
+
+/* ---------- search inside PDF text (pdf.js text layer, kept in memory per file) ---------- */
+const textIdx=new Map();let find=null;
+const pdfPages=()=>board?board.objs.filter(o=>o.t==='image'&&o.pdf&&o.pdf.file):[];
+const hasPdfText=()=>pdfPages().length>0;
+function normCh(ch){return ch.normalize('NFKC').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\s]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه')}
+const normStr=q=>[...q].map(normCh).join('');
+async function pageText(o){const key=o.pdf.file+':'+o.pdf.page;let p=textIdx.get(key);
+ if(!p){p=(async()=>{const doc=await getPdfDoc(o.pdf.file),page=await doc.getPage(o.pdf.page),vp=page.getViewport({scale:1}),tc=await page.getTextContent(),U=window.pdfjsLib.Util;let str='';const segs=[];
+  for(const it of tc.items){if(!it.str)continue;const a=str.length,src=[...it.str],map=[];src.forEach((ch,k)=>{const n=normCh(ch);str+=n;for(let q=0;q<n.length;q++)map.push(k)});if(str.length===a)continue;
+   const tx=U.transform(vp.transform,it.transform),fh=Math.hypot(tx[2],tx[3])||10;segs.push({a,b:str.length,x:tx[4],y:tx[5]-fh*.85,w:(it.width||0)*vp.scale,h:fh*1.15,rtl:it.dir==='rtl',src,map,font:(tc.styles[it.fontName]||{}).fontFamily||'sans-serif'})}
+  page.cleanup&&page.cleanup();return{str,segs,pw:vp.width}})();textIdx.set(key,p);p.catch(()=>textIdx.delete(key))}
+ return p}
+let measC=null;function frac(g,ni){if(ni<=g.a)return 0;if(ni>=g.b)return 1;const oi=g.map[ni-g.a];measC=measC||document.createElement('canvas').getContext('2d');measC.font='20px '+g.font;
+ const all=measC.measureText(g.src.join('')).width;return all?measC.measureText(g.src.slice(0,oi).join('')).width/all:(ni-g.a)/(g.b-g.a)}
+function hitRect(o,T,i,j){const k=o.w/T.pw;let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+ for(const g of T.segs){if(g.b<=i||g.a>=j)continue;const fa=frac(g,i),fb=frac(g,j),sa=g.rtl?g.x+g.w*(1-fb):g.x+g.w*fa,sb=g.rtl?g.x+g.w*(1-fa):g.x+g.w*fb;
+  x0=Math.min(x0,sa);x1=Math.max(x1,sb);y0=Math.min(y0,g.y);y1=Math.max(y1,g.y+g.h)}
+ if(x0===Infinity)return null;return{x:o.x+x0*k,y:o.y+y0*k,w:Math.max(2,(x1-x0)*k),h:(y1-y0)*k}}
+async function runFind(q){const F=find;if(!F)return;const tok=++F.tok,nq=normStr(q);F.hits=[];F.cur=-1;
+ if(!nq){findCount();requestRender();return}
+ const pages=pdfPages().sort((a,b)=>a.y-b.y||a.x-b.x),out=[];let texty=false;
+ try{await pdfLib();for(let n=0;n<pages.length;n++){const o=pages[n];if(!textIdx.has(o.pdf.file+':'+o.pdf.page)&&pages.length>3)F.cnt.textContent=t('findPrep',{a:fmtN(n+1),b:fmtN(pages.length)});
+  let T;try{T=await pageText(o)}catch(e){continue}if(tok!==F.tok||find!==F)return;if(T.str.length)texty=true;
+  const scan=needle=>{let i=T.str.indexOf(needle),found=0;while(i>=0){const r=hitRect(o,T,i,i+needle.length);if(r){out.push(r);found++}i=T.str.indexOf(needle,i+needle.length)}return found};
+  if(!scan(nq)&&/[\u0600-\u06FF]/.test(nq)&&nq.length>1)scan([...nq].reverse().join(''))}}   // some PDFs store Arabic in visual (reversed) order
+ catch(e){console.error(e)}
+ if(tok!==F.tok||find!==F)return;F.hits=out;F.noText=!texty;F.cur=out.length?0:-1;findCount();requestRender();if(out.length)findGo(0)}
+function findCount(){const F=find;if(!F)return;const n=F.hits.length;F.cnt.textContent=!F.input.value.trim()?'':F.noText?t('findNoText'):n?fmtN(F.cur+1)+' / '+fmtN(n):t('findNone');F.prev.disabled=F.next.disabled=n<2}
+function findGo(i){const F=find;if(!F||!F.hits.length)return;F.cur=(i+F.hits.length)%F.hits.length;const r=F.hits[F.cur],v=V();
+ let z=v.z;if(r.h*z<11||r.h*z>60)z=clamp(16/r.h,.3,4);const vis=r.x*1>=v.x&&r.x+r.w<=v.x+W/v.z&&r.y>=v.y+60/v.z&&r.y+r.h<=v.y+H/v.z-90/v.z;
+ if(!vis||z!==v.z)flyTo(r.x+r.w/2,r.y+r.h/2,z);findCount();requestRender()}
+function drawHits(c,z,x0,y0,x1,y1){const F=find;if(!F||!F.hits.length||F.board!==board.meta.id)return;c.save();
+ F.hits.forEach((r,i)=>{if(r.x>x1||r.y>y1||r.x+r.w<x0||r.y+r.h<y0)return;const on=i===F.cur;c.globalCompositeOperation='multiply';c.fillStyle=on?'rgba(255,150,0,.55)':'rgba(255,214,0,.45)';
+  c.fillRect(r.x-1/z,r.y,r.w+2/z,r.h);if(on){c.globalCompositeOperation='source-over';c.strokeStyle='#f08000';c.lineWidth=2/z;c.strokeRect(r.x-2/z,r.y-1/z,r.w+4/z,r.h+2/z)}});c.restore()}
+function findOpen(){if(!board||!hasPdfText())return;if(find){find.input.focus();find.input.select();return}
+ const bar=document.createElement('div');bar.id='findBar';const input=document.createElement('input');input.type='search';input.placeholder=t('findPh');input.setAttribute('aria-label',t('find'));input.enterKeyHint='search';
+ const cnt=document.createElement('span');cnt.className='cnt';cnt.setAttribute('aria-live','polite');
+ const mk=(ic,k,fn,cls='i')=>{const b=document.createElement('button');b.className='iconbtn';b.innerHTML=svg(ic,cls);b.title=t(k);b.setAttribute('aria-label',t(k));b.onclick=fn;return b};
+ const prev=mk('<path d="M18 15l-6-6-6 6"/>','prevHit',()=>findGo(find.cur-1)),next=mk('<path d="M6 9l6 6 6-6"/>','nextHit',()=>findGo(find.cur+1)),x=mk('<path d="M6 6l12 12M18 6L6 18"/>','close',findClose);
+ bar.append(input,cnt,prev,next,x);stage.appendChild(bar);find={bar,input,cnt,prev,next,hits:[],cur:-1,tok:0,board:board.meta.id};let tm=0;
+ input.addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>runFind(input.value.trim()),220)});
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(tm);if(find.lastQ!==input.value.trim()){find.lastQ=input.value.trim();runFind(find.lastQ)}else findGo(find.cur+(e.shiftKey?-1:1))}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();findClose()}});
+ input.addEventListener('input',()=>{find.lastQ=input.value.trim()});findCount();input.focus()}
+function findClose(){if(!find)return;find.tok++;find.bar.remove();find=null;if(board)requestRender()}
+function findUI(){let b=$('#findBtn');if(!b){b=document.createElement('button');b.className='iconbtn';b.id='findBtn';b.innerHTML=svg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>');b.onclick=()=>find?findClose():findOpen();$('#zoomBtn').before(b)}
+ const on=hasPdfText();b.hidden=!on;b.title=t('find');b.setAttribute('aria-label',t('find'));if(!on||(find&&find.board!==(board&&board.meta.id)))findClose()}
 
 /* ---------- first-visit tour ---------- */
 function tour(i=0){const S4=[['<path d="M4 20l1.2-4.6L15.6 5a2 2 0 0 1 2.9 0l.5.5a2 2 0 0 1 0 2.9L8.6 18.8 4 20z"/>','tour1'],['<rect x="3" y="8" width="18" height="8" rx="3"/><path d="M7 12h.01M12 12h.01M17 12h.01"/>','tour2'],[ICON.cards,'tour3'],['<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>','tour4']];
