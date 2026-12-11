@@ -379,7 +379,7 @@ let undoStack=[],redoStack=[];const hist=new Map();   // notebook id -> its undo
 let sel=[];                // selected ids
 let editingId=null;
 const erasing=new Set();
-let penSeen=false;
+let penSeen=LS.get('penSeen',false);
 const PAPER={white:'#ffffff',warm:'#fbf7ee',dark:'#1c2029'};
 const isDarkPaper=()=>board&&board.meta.paper==='dark';
 const isPdfMode=()=>!!(board&&board.meta.mode==='pdf');
@@ -530,15 +530,24 @@ function drawPattern(c,vb,z,tpl,dk=isDarkPaper(),k=1){if(!tpl||tpl==='blank')ret
  else{c.beginPath();for(let y=y0;y<=y1;y+=sp){c.moveTo(vb.x,y);c.lineTo(x1,y)}if(tpl==='grid')for(let x=x0;x<=x1;x+=sp){c.moveTo(x,vb.y);c.lineTo(x,y1)}c.stroke();
   if(tpl==='margin'&&vb.x<=0&&x1>=0){c.strokeStyle=dk?'rgba(255,130,130,'+(.35*k)+')':'rgba(214,64,64,'+(.42*k)+')';c.lineWidth=1.5/z;c.beginPath();c.moveTo(0,vb.y);c.lineTo(0,y1);c.stroke()}}
  c.restore()}
+let hlLayer=null;
+function drawList(c,list,x0,y0,x1,y1){let hls=null;
+ for(const o of list){if(o.id===editingId||erasing.has(o.id))continue;const b=bbox(o);if(b.x>x1||b.y>y1||b.x+b.w<x0||b.y+b.h<y0)continue;
+  if(o.t==='stroke'&&o.pen==='hl'&&!(playFade&&o.rec&&o.rec.id===playFade.id&&o.rec.t>playFade.ms)){(hls||(hls=[])).push(o);continue}drawObj(c,o)}
+ if(!hls)return;const cw=c.canvas.width,ch=c.canvas.height,L=hlLayer||(hlLayer=document.createElement('canvas'));if(L.width!==cw||L.height!==ch){L.width=cw;L.height=ch}
+ const x=L.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cw,ch);x.setTransform(c.getTransform());x.lineCap='round';x.lineJoin='round';
+ for(const o of hls){x.strokeStyle=inkColor(o.color);x.lineWidth=o.size;x.stroke(strokePath(o))}
+ c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=isDarkPaper()?.45:.38;if(!isDarkPaper())c.globalCompositeOperation='multiply';c.drawImage(L,0,0);c.restore();
+ if(cw*ch>9e6){L.width=0;L.height=0}}
 function drawScene(c,W,H,v,dpr,objs=board.objs){drawZ=v.z*dpr;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paperColor();c.fillRect(0,0,W,H);
  c.setTransform(dpr*v.z,0,0,dpr*v.z,-v.x*v.z*dpr,-v.y*v.z*dpr);const vb={x:v.x,y:v.y,w:W/v.z,h:H/v.z};
  drawPattern(c,vb,v.z,board.meta.tpl);
- for(const o of objs){if(o.id===editingId||erasing.has(o.id))continue;const b=bbox(o);if(b.x>vb.x+vb.w||b.y>vb.y+vb.h||b.x+b.w<vb.x||b.y+b.h<vb.y)continue;drawObj(c,o)}}
+ drawList(c,objs,vb.x,vb.y,vb.x+vb.w,vb.y+vb.h)}
 function drawPartial(c,W,H,v,dpr,box){const m=3/v.z;let x0=box.x-m,y0=box.y-m,x1=box.x+box.w+m,y1=box.y+box.h+m;
  const vx0=v.x,vy0=v.y,vx1=v.x+W/v.z,vy1=v.y+H/v.z;x0=Math.max(x0,vx0);y0=Math.max(y0,vy0);x1=Math.min(x1,vx1);y1=Math.min(y1,vy1);if(x1<=x0||y1<=y0)return;
  drawZ=v.z*dpr;c.save();c.setTransform(dpr*v.z,0,0,dpr*v.z,-v.x*v.z*dpr,-v.y*v.z*dpr);c.beginPath();c.rect(x0,y0,x1-x0,y1-y0);c.clip();
  c.fillStyle=paperColor();c.fillRect(x0,y0,x1-x0,y1-y0);const vb={x:x0,y:y0,w:x1-x0,h:y1-y0};drawPattern(c,vb,v.z,board.meta.tpl);
- for(const o of board.objs){if(o.id===editingId||erasing.has(o.id))continue;const b=bbox(o);if(b.x>x1||b.y>y1||b.x+b.w<x0||b.y+b.h<y0)continue;drawObj(c,o)}c.restore()}
+ drawList(c,board.objs,x0,y0,x1,y1);c.restore()}
 /* ================= canvas & camera ================= */
 const stage=$('#stage'),cv=$('#board'),lv=$('#live'),tp=$('#tip'),ctx=cv.getContext('2d'),lctx=lv.getContext('2d'),tctx=tp.getContext('2d');
 let W=0,H=0,DPR=1,stageRect={left:0,top:0};
@@ -624,15 +633,17 @@ function recognize(P,color,size){const n=P.length/3;if(n<5)return null;const pts
   const a1=Math.atan2(b[1]-a[1],b[0]-a[0]),a2=Math.atan2(c[1]-b[1],c[0]-b[0]);let d=Math.abs(a1-a2);if(d>Math.PI)d=2*Math.PI-d;if(d<.38){poly.splice(i,1);changedP=true;break}}}
  if(poly.length===3)return{...base,kind:'poly',pts:poly.flat()};
  if(poly.length===4){let axis=true;for(let i=0;i<4;i++){const a=poly[i],b=poly[(i+1)%4],ang=Math.abs(Math.atan2(b[1]-a[1],b[0]-a[0]))%(Math.PI/2);if(Math.min(ang,Math.PI/2-ang)>.3)axis=false}
-  if(axis)return{...base,kind:'rect',x:x0,y:y0,w:x1-x0,h:y1-y0};return{...base,kind:'poly',pts:poly.flat()}}
- return{...base,kind:'ellipse',x:x0,y:y0,w:x1-x0,h:y1-y0}}
+  if(axis)return even({...base,kind:'rect',x:x0,y:y0,w:x1-x0,h:y1-y0});return{...base,kind:'poly',pts:poly.flat()}}
+ return even({...base,kind:'ellipse',x:x0,y:y0,w:x1-x0,h:y1-y0})}
+function even(o){const m=Math.max(o.w,o.h);if(Math.abs(o.w-o.h)<.14*m){const cx=o.x+o.w/2,cy=o.y+o.h/2,d=(o.w+o.h)/2;o.x=cx-d/2;o.y=cy-d/2;o.w=o.h=d}return o}
 
 /* ================= pointer input ================= */
 const touches=new Map();let gesture=null;let spaceDown=false;let lastPen=-1e9;
 function sp(e){return{x:e.clientX-stageRect.left,y:e.clientY-stageRect.top}}
 function pressureOf(e,last,wp,dms){const mode=S.tool==='pen'?S.pen.press:'normal';if(mode==='off')return .5;
- if(e.pointerType==='pen'){if(e.pressure>0)return clamp(Math.pow(e.pressure,PRESS_GAMMA[mode]||.85)*1.12,0,1);return last?null:.5}
- if(e.pointerType==='touch'||!last)return .5;const dt=dms||Math.max(1,e.timeStamp-last.t),v=Math.hypot(wp.x-last.x,wp.y-last.y)*V().z/dt;return clamp(.62-.13*v,.28,.75)}
+ const v=last?Math.hypot(wp.x-last.x,wp.y-last.y)*V().z/(dms||Math.max(1,e.timeStamp-last.t)):0;   // screen px per ms
+ if(e.pointerType==='pen'){if(e.pressure>0)return clamp(Math.pow(e.pressure,PRESS_GAMMA[mode]||.85)*1.12*(1-clamp((v-.4)*.1,0,.2)),0,1);return last?null:.5}
+ if(!last)return .5;return clamp(.62-.13*v,.28,.75)}
 function touchDraws(){return !(S.penOnly||penSeen)}
 const penBusy=()=>(live&&live.ptype==='pen')||performance.now()-lastPen<450;
 const isPalm=e=>e.width>44&&e.height>44;
@@ -643,7 +654,7 @@ stage.addEventListener('pointerdown',e=>{
  if(e.pointerType==='touch'&&(penBusy()||isPalm(e)))return;
  closePops();if(!ted.hidden){commitText();return}
  stageRect=stage.getBoundingClientRect();
- if(e.pointerType==='pen'){penSeen=true;lastPen=performance.now();if(gesture){gesture=null;touches.clear()}}
+ if(e.pointerType==='pen'){if(!penSeen)LS.set('penSeen',true);penSeen=true;lastPen=performance.now();if(gesture){gesture=null;touches.clear()}}
  try{cv.setPointerCapture(e.pointerId)}catch(_){}
  if(e.pointerType==='touch'){touches.set(e.pointerId,{...sp(e),t:performance.now()});
   if(touches.size>=2){if(live&&live.ptype==='touch')cancelLive();if(touches.size===2)startPinch();return}
@@ -738,7 +749,7 @@ function clipStroke(o,cx,cy,rr){const P=o.pts,n=P.length/3,r2=rr*rr,out=[];let c
  flush();return touched?out:null}
 function endTool(e,cancelled){const L=live;live=null;clearTimeout(L.hold);clearTimeout(L.startHold);
  if(L.mode==='draw'){if(!L.snap&&L.rawPt&&L.obj.pen!=='hl'){const P=L.obj.pts,m=P.length;if(Math.hypot(L.rawPt.x-P[m-3],L.rawPt.y-P[m-2])*V().z>.3)P.push(L.rawPt.x,L.rawPt.y,P[m-1])}let o=L.snap||L.obj;if(o.t==='stroke')o={...o,id:L.snap?uid():o.id,pts:o.pts.map(v=>Math.round(v*100)/100)};
-  addObjs([o],true);setT(ctx);drawZ=V().z*DPR;drawObj(ctx,o);if(o.pen==='hl'||o.t!=='stroke'){clearC(lctx);clearC(tctx)}else{const tk=++liveClearTok;liveHold=true;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(tk!==liveClearTok)return;if(!(live&&live.mode==='draw'))clearC(lctx);if(!live){liveHold=false;clearC(tctx)}}))}return}
+  addObjs([o],true);if(o.pen==='hl'){clearC(lctx);requestRender(bbox(o));return}setT(ctx);drawZ=V().z*DPR;drawObj(ctx,o);if(o.t!=='stroke'){clearC(lctx);clearC(tctx)}else{const tk=++liveClearTok;liveHold=true;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(tk!==liveClearTok)return;if(!(live&&live.mode==='draw'))clearC(lctx);if(!live){liveHold=false;clearC(tctx)}}))}return}
  clearC(tctx);
  if(L.mode==='erase'){if(!commitPartErase(L)){if(erasing.size){const ids=[...erasing];erasing.clear();delIds(ids)}else requestRender()}return}
  if(cancelled){requestRender();return}
@@ -1075,7 +1086,7 @@ function openMenu(){const m=$('#menu');m.innerHTML='';
    menuItem('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9.5 14.5L12 17l2.5-2.5"/>','exportPdf',()=>savePdf('all')),
    menuItem('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>','mPng',exportPng),
    menuItem('<path d="M12 3v12M7 10l5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>','mBackup',()=>exportBackup(board.meta,board.objs))]),sep(),
-  lbl('settings'),toggleRow('penOnly',S.penOnly||penSeen,v=>{S.penOnly=v;if(!v)penSeen=false;saveSettings()}),hint('penOnlyHint'),toggleRow('twoFinger',S.twoFingerUndo,v=>{S.twoFingerUndo=v;saveSettings()}),
+  lbl('settings'),toggleRow('penOnly',S.penOnly||penSeen,v=>{S.penOnly=v;if(!v){penSeen=false;LS.set('penSeen',false)}saveSettings()}),hint('penOnlyHint'),toggleRow('twoFinger',S.twoFingerUndo,v=>{S.twoFingerUndo=v;saveSettings()}),
   toggleRow('theme',isDarkUI(),v=>{themePref=v?'dark':'light';LS.set('theme',themePref);applyTheme()}),
   menuItem('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>','langName',toggleLang));
  m.hidden=false;$('#opts').hidden=true}
