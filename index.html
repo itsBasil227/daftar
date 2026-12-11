@@ -663,7 +663,9 @@ async function saveNow(final,lazy){if(!board)return;clearTimeout(saveTimer);
 function renderRegion(bb,scale,objs){const w=Math.max(1,Math.round(bb.w*scale)),h=Math.max(1,Math.round(bb.h*scale));const c=document.createElement('canvas');c.width=w;c.height=h;
  drawScene(c.getContext('2d'),w,h,{x:bb.x,y:bb.y,z:scale},1,objs);return c}
 function thumbFor(meta,objs){const prev=board;board={meta,objs,view:{x:0,y:0,z:1}};let r='';try{r=makeThumb()}catch(e){}board=prev;return r}
-function makeThumb(){const TW=360,TH=270,fp=board.objs.filter(o=>o.t==='image'&&o.pdf).sort((a,b)=>a.y-b.y||a.x-b.x)[0];let bb=isPaged()?pageRect(0):fp?{x:fp.x,y:fp.y,w:fp.w,h:fp.h}:unionBox(board.objs);const c=document.createElement('canvas');c.width=TW;c.height=TH;const x=c.getContext('2d');
+function firstPdf(objs,mode){const fp=objs.filter(o=>o.t==='image'&&o.pdf).sort((a,b)=>a.y-b.y||a.x-b.x)[0];if(!fp||mode==='pdf')return fp;const top=Math.min(...objs.map(o=>bbox(o).y));return top>=fp.y-40?fp:null}   // the cover is the PDF only when it really is the first page
+async function preloadCover(){const fp=isPaged()?null:firstPdf(board.objs,board.meta.mode);try{if(fp)await preload([fp],360/fp.w);else if(isPaged())await preload(board.objs,360/board.meta.pg.w,pageRect(0))}catch(e){}}
+function makeThumb(){const TW=360,TH=270,fp=firstPdf(board.objs,board.meta.mode);let bb=isPaged()?pageRect(0):fp?{x:fp.x,y:fp.y,w:fp.w,h:fp.h}:unionBox(board.objs);const c=document.createElement('canvas');c.width=TW;c.height=TH;const x=c.getContext('2d');
  if(!bb)bb={x:0,y:0,w:TW,h:TH};const m=(isPaged()||fp)?0:Math.max(bb.w,bb.h)*.04+10;bb={x:bb.x-m,y:bb.y-m,w:bb.w+2*m,h:bb.h+2*m};
  let z,vx,vy;if(bb.h/bb.w>TH/TW){z=Math.min(TW/bb.w,1.2);vx=bb.x+bb.w/2-TW/2/z;vy=bb.y}else{z=Math.min(TW/bb.w,TH/bb.h,1.2);vx=bb.x+bb.w/2-TW/2/z;vy=bb.y+bb.h/2-TH/2/z}
  drawScene(x,TW,TH,{x:vx,y:vy,z},1);let r='';try{r=c.toDataURL('image/jpeg',.72)}catch(e){}c.width=0;return r}
@@ -1188,7 +1190,7 @@ async function openBoard(id){if(opening)return;opening=true;try{const metas=awai
  finally{opening=false}}
 function changedUI(){$('#undoBtn').disabled=!undoStack.length;$('#redoBtn').disabled=!redoStack.length}
 function anyVisible(){const v=V(),vb={x:v.x,y:v.y,w:W/v.z,h:H/v.z};return!board.objs.length||board.objs.some(o=>overlaps(bbox(o),vb))}
-async function closeBoard(fromNav){fromNav=fromNav===true;if(!board)return;if(busy){toast(t('busy'));if(fromNav)navPush('board');return}if(!fromNav)navPop('board');await featBeforeClose();if(!ted.hidden)commitText();closePops();if(!board.meta.thumb)thumbDirty=true;await saveNow(true);hist.delete(board.meta.id);hist.set(board.meta.id,{u:undoStack,r:redoStack});if(hist.size>8)hist.delete(hist.keys().next().value);undoStack=[];redoStack=[];board=null;
+async function closeBoard(fromNav){fromNav=fromNav===true;if(!board)return;if(busy){toast(t('busy'));if(fromNav)navPush('board');return}if(!fromNav)navPop('board');await featBeforeClose();if(!ted.hidden)commitText();closePops();if(!board.meta.thumb)thumbDirty=true;if(thumbDirty){const b0=board;await preloadCover();if(board!==b0)return}await saveNow(true);hist.delete(board.meta.id);hist.set(board.meta.id,{u:undoStack,r:redoStack});if(hist.size>8)hist.delete(hist.keys().next().value);undoStack=[];redoStack=[];board=null;
  for(const e of bmp.values()){freeImg(e.full);freeImg(e.small)}bmp.clear();clearTimeout(hiTimer);hiToken++;for(const q of patches.values())freePatch(q);patches.clear();for(const pr of pdfDocs.values())pr.then(d=>d.destroy&&d.destroy()).catch(()=>{});pdfDocs.clear();clearC(lctx);clearC(tctx);$('#editor').hidden=true;$('#library').hidden=false;renderLibrary()}
 $('#backBtn').onclick=closeBoard;$('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;
 $('#zoomBtn').onclick=()=>{if(Math.abs(V().z-1)>.01)setZoomAt(1,W/2,H/2);else fitContent()};
@@ -1230,7 +1232,7 @@ async function renderLibrary(){metasCache=(await DB.metas()).sort(libSort);const
  list.forEach(m=>{const c=document.createElement('div');c.className='card';c.innerHTML=`<button class="open"><div class="thumb"></div></button><div class="meta"><div><div class="name"></div><div class="date"></div></div><button class="more" aria-label="${t('more')}">${svg('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>')}</button></div>`;
   const th=c.querySelector('.thumb');th.style.backgroundColor=PAPER[m.paper]||'#fff';if(m.thumb)th.style.backgroundImage=`url(${m.thumb})`;
   c.querySelector('.name').textContent=m.name;c.querySelector('.date').textContent=Date.now()-m.updated<60000?t('justNow'):fmt.format(new Date(m.updated));
-  decorateCard(c,m);c.querySelector('.open').onclick=()=>openBoard(m.id);c.querySelector('.more').onclick=ev=>{ev.stopPropagation();cardMenu(m,ev.currentTarget)};grid.appendChild(c)});renderNag()}
+  decorateCard(c,m);c.querySelector('.open').onclick=()=>openBoard(m.id);c.querySelector('.more').onclick=ev=>{ev.stopPropagation();cardMenu(m,ev.currentTarget)};grid.appendChild(c)});renderNag();if(metasCache.some(m=>m.tv!==2))setTimeout(refreshCovers,600)}
 /* folders: a name on each notebook's meta (so backups carry it), plus a list of empty folders in LS */
 let curFolder=LS.get('folder','');
 const FOLDER_I='<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
@@ -1258,6 +1260,14 @@ function folderPick(m){const body=document.createElement('div');body.className='
  const nb=document.createElement('button');nb.className='menuitem';nb.innerHTML=svg('<path d="M12 5v14M5 12h14"/>')+'<span></span>';nb.querySelector('span').textContent=t('newFolder');
  nb.onclick=()=>folderNameModal('',async v=>{LS.set('folders',[...new Set([...LS.get('folders',[]),v])]);if(v)m.folder=v;await DB.put(m);renderLibrary();toast(t('movedTo',{n:v}))});body.appendChild(nb);
  modal(t('moveToQ',{n:m.name}),body,[[t('cancel'),'ghost']])}
+let coverJob=false;
+async function refreshCovers(){if(coverJob||board)return;coverJob=true;let n=0;
+ try{for(const m0 of metasCache.filter(m=>m.tv!==2)){if(board)break;const d=await DB.data(m0.id),objs=(d&&d.objs)||[];const m=(await DB.metas()).find(x=>x.id===m0.id);if(!m||board)break;
+  const paged=!!(m.pg&&m.mode!=='pdf'&&(m.layout==='scroll'||m.layout==='single')),fp=firstPdf(objs,m.mode);
+  if(objs.length&&(fp||paged||!m.thumb)){try{if(fp)await preload([fp],360/fp.w);else if(paged)await preload(objs,360/m.pg.w,{x:m.pg.ox,y:m.pg.oy,w:m.pg.w,h:m.pg.h});else await preload(objs.filter(o=>o.t==='image').slice(0,12),.2)}catch(e){}
+   if(board)break;board={meta:m,objs,view:{x:0,y:0,z:1}};try{m.thumb=makeThumb()}finally{board=null}n++}
+  m.tv=2;await DB.put(m);await new Promise(r=>setTimeout(r,30))}}
+ catch(e){console.error(e)}finally{coverJob=false;evict()}if(n&&!board)renderLibrary()}
 function cardMenu(m,anchor){const box=$('#ctx');box.innerHTML='';
  box.append(menuItem(ICON.pinI,m.pin?'unpin':'pin',async()=>{m.pin=!m.pin;await DB.put(m);renderLibrary()}),menuItem(FOLDER_I,'moveTo',()=>folderPick(m)),menuItem(ICON.edit,'rename',()=>renameModal(m)),menuItem(ICON.copy,'duplicate',()=>dupNotebook(m)),menuItem('<path d="M12 3v12M7 10l5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>','backup',async()=>{const d=await DB.data(m.id);exportBackup(m,(d&&d.objs)||[])}),menuItem(ICON.trash,'delete',()=>deleteModal(m),'danger'));
  box.hidden=false;const r=anchor.getBoundingClientRect(),bw=box.offsetWidth,bh=box.offsetHeight;box.style.left=clamp(r.left+r.width/2-bw/2,8,innerWidth-bw-8)+'px';box.style.top=(r.bottom+bh+8<innerHeight?r.bottom+4:r.top-bh-4)+'px'}
@@ -1683,7 +1693,9 @@ function tour(i=0){const S4=[['<path d="M4 20l1.2-4.6L15.6 5a2 2 0 0 1 2.9 0l.5.
  modal(t(k+'t'),body,[...(last?[]:[[t('tourSkip'),'ghost',done]]),[t(last?'tourGo':'tourNext'),'primary',()=>{if(last){done();return}tour(i+1);return false}]])}
 
 /* ================= boot ================= */
-if('serviceWorker' in navigator&&document.querySelector('link[rel="manifest"]')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if('serviceWorker' in navigator&&document.querySelector('link[rel="manifest"]')){const had=!!navigator.serviceWorker.controller;let reloadSoon=false;
+ navigator.serviceWorker.register('sw.js').then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||reloadSoon)return;reloadSoon=true;const go=()=>{if(board||!$('#modalBack').hidden){setTimeout(go,1500);return}location.reload()};go()})}
 (async()=>{await DB.open();const firstVisit=!LS.get('seeded',false);await seed();if(!LS.get('since',0))LS.set('since',Date.now());applyLang();setTimeout(gcAssets,5000);
  if(firstVisit&&!LS.get('toured',false))setTimeout(()=>{if($('#modalBack').hidden&&!board)tour()},500);else if(!LS.get('toured',false))LS.set('toured',true);
  // refresh sample thumbnail once fonts are in

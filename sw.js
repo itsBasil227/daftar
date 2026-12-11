@@ -1,6 +1,6 @@
 // Daftar service worker: works offline after the first visit.
 // When you change index.html, bump the version below so devices pick up the update.
-const CACHE = 'daftar-v24';
+const CACHE = 'daftar-v25';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-maskable-512.png'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
@@ -10,7 +10,7 @@ const LIBS = [
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(async c => {
-    await c.addAll(CORE);
+    await c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })));   // skip the HTTP cache so a new version is really new
     await c.addAll(LIBS).catch(() => {});
   }).then(() => self.skipWaiting()));
 });
