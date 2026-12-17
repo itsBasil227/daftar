@@ -254,6 +254,7 @@ svg.mini{width:14px;height:14px;vertical-align:-2px}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;max-height:60vh;overflow:auto}
 .keys kbd{font:600 12.5px/1 ui-monospace,Consolas,monospace;padding:5px 8px;border-radius:7px;background:var(--accent-soft);color:var(--fg);border:1px solid var(--line);white-space:nowrap;justify-self:start;direction:ltr}
 .inkoff{position:absolute;bottom:96px;left:50%;transform:translateX(-50%);z-index:6;height:36px;padding:0 16px;border-radius:18px;background:var(--fg);color:var(--bg);font-size:13.5px;font-weight:600;box-shadow:var(--shadow);white-space:nowrap}
+.sup{margin:0;max-height:55vh;overflow:auto;white-space:pre-wrap;word-break:break-word;font:12px/1.55 ui-monospace,Consolas,monospace;direction:ltr;text-align:left;background:var(--accent-soft);padding:10px;border-radius:10px}
 #printArea{display:none}
 .prprev{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.prprev img{height:120px;flex:none;border:1px solid var(--line);border-radius:6px;background:#fff}
 @media print{@page{margin:10mm}html,body{height:auto!important;overflow:visible!important;background:#fff!important}#app,#pills,#toast,#modalBack,#ctx{display:none!important}#printArea{display:block!important}#printArea .pp{page-break-after:always;break-after:page;display:flex;justify-content:center}#printArea .pp:last-child{page-break-after:auto;break-after:auto}#printArea img{max-width:100%;max-height:calc(100vh - 20mm);object-fit:contain}}
@@ -340,7 +341,7 @@ rename:'إعادة تسمية',renameTitle:'اسم الدفتر',deleteTitle:'ح
 newTitle:'دفتر جديد',nameLbl:'الاسم',defaultName:'دفتر جديد',
 pdfLoading:'جاري تجهيز الصفحة {a} من {b}',pdfFail:'تعذّر فتح ملف PDF',imgFail:'تعذّر فتح الصورة',saved:'تم التصدير',backupReady:'الملف جاهز',shareSave:'حفظ / مشاركة',dlBtn:'تنزيل الملف',dlLink:'أو اضغط هنا لتنزيل الملف مباشرة',dlHint:'على الآيباد اختر «حفظ في الملفات» من القائمة اللي تظهر.',exportFail:'تعذّر التصدير هنا',
 imported:'تم الاستيراد',importFail:'الملف ليس نسخة احتياطية من دفتر',preparing:'جاري التجهيز…',emptyBoard:'الدفتر فاضي، اكتب شي أول',
-justNow:'الآن',moveBar:'اسحب لتحريك الشريط، ونقرتين تردّه مكانه',smooth:'نعومة الخط',pressure:'حساسية الضغط',pressOff:'ثابتة',pressLight:'خفيفة',pressNormal:'عادية',pressFirm:'قوية',favs:'أقلام مفضلة',allNb:'كل الدفاتر',newFolder:'مجلد جديد',folderName:'اسم المجلد',renameFolder:'تغيير اسم المجلد',deleteFolder:'حذف المجلد',deleteFolderQ:'حذف مجلد "{n}"؟',deleteFolderBody:'الدفاتر اللي فيه ما تنحذف، بس ترجع لـ"كل الدفاتر".',folderOpts:'خيارات المجلد',
+justNow:'الآن',moveBar:'اسحب لتحريك الشريط، ونقرتين تردّه مكانه',smooth:'نعومة الخط',pressure:'حساسية الضغط',pressOff:'ثابتة',pressLight:'خفيفة',pressNormal:'عادية',pressFirm:'قوية',favs:'أقلام مفضلة',supportInfo:'معلومات للدعم',noErrors:'ما فيه أخطاء مسجلة',clearLog:'مسح السجل',logCleared:'انمسح السجل',copyInfo:'نسخ',copied:'انتسخ',allNb:'كل الدفاتر',newFolder:'مجلد جديد',folderName:'اسم المجلد',renameFolder:'تغيير اسم المجلد',deleteFolder:'حذف المجلد',deleteFolderQ:'حذف مجلد "{n}"؟',deleteFolderBody:'الدفاتر اللي فيه ما تنحذف، بس ترجع لـ"كل الدفاتر".',folderOpts:'خيارات المجلد',
  folderEmpty:'المجلد فاضي. سوِّ دفتر جديد هنا، أو انقل له دفتر من زر ⋯ في أي دفتر.',moveTo:'نقل إلى مجلد',moveToQ:'نقل "{n}" إلى…',noFolder:'بدون مجلد',movedTo:'انتقل إلى "{n}"',movedOut:'انشال من المجلد',
  qcSlot:'لون سريع {n}',qcSaved:'انحفظ اللون في الخانة {n}',qcHint:'الدوائر الخمس جنب القلم ألوانك السريعة: اضغطها تختار، واضغط مطوّلاً تحفظ اللون الحالي مكانها. ومن الكيبورد: الأرقام 1 إلى 5.',
  keys:'اختصارات لوحة المفاتيح',kQuick:'الألوان السريعة',kSize:'تصغير وتكبير الحجم',kInk:'إخفاء وإظهار الحبر',kUndo:'تراجع / إعادة',kPages:'الصفحة السابقة / التالية',kDel:'حذف المحدد',
@@ -363,7 +364,7 @@ rename:'Rename',renameTitle:'Notebook name',deleteTitle:'Delete notebook?',delet
 newTitle:'New notebook',nameLbl:'Name',defaultName:'New notebook',
 pdfLoading:'Preparing page {a} of {b}',pdfFail:'Could not open this PDF',imgFail:'Could not open the image',saved:'Exported',backupReady:'File ready',shareSave:'Save / Share',dlBtn:'Download file',dlLink:'Or tap here to download directly',dlHint:'On iPad choose “Save to Files” from the sheet that appears.',exportFail:'Export is not available here',
 imported:'Imported',importFail:'That file is not a Daftar backup',preparing:'Preparing…',emptyBoard:'This notebook is empty',
-justNow:'Just now',moveBar:'Drag to move the toolbar, double-tap to reset',smooth:'Line smoothing',pressure:'Pressure sensitivity',pressOff:'Fixed',pressLight:'Light',pressNormal:'Normal',pressFirm:'Firm',favs:'Favorite pens',allNb:'All notebooks',newFolder:'New folder',folderName:'Folder name',renameFolder:'Rename folder',deleteFolder:'Delete folder',deleteFolderQ:'Delete folder "{n}"?',deleteFolderBody:'Its notebooks are not deleted. They go back to "All notebooks".',folderOpts:'Folder options',
+justNow:'Just now',moveBar:'Drag to move the toolbar, double-tap to reset',smooth:'Line smoothing',pressure:'Pressure sensitivity',pressOff:'Fixed',pressLight:'Light',pressNormal:'Normal',pressFirm:'Firm',favs:'Favorite pens',supportInfo:'Support info',noErrors:'No errors logged',clearLog:'Clear log',logCleared:'Log cleared',copyInfo:'Copy',copied:'Copied',allNb:'All notebooks',newFolder:'New folder',folderName:'Folder name',renameFolder:'Rename folder',deleteFolder:'Delete folder',deleteFolderQ:'Delete folder "{n}"?',deleteFolderBody:'Its notebooks are not deleted. They go back to "All notebooks".',folderOpts:'Folder options',
  folderEmpty:'This folder is empty. Create a notebook here, or move one in from the ⋯ button on any notebook.',moveTo:'Move to folder',moveToQ:'Move "{n}" to…',noFolder:'No folder',movedTo:'Moved to "{n}"',movedOut:'Removed from folder',
  qcSlot:'Quick color {n}',qcSaved:'Color saved in slot {n}',qcHint:'The five dots next to the pen are your quick colors: tap to pick, long-press to save the current color there. Keyboard: 1 to 5.',
  keys:'Keyboard shortcuts',kQuick:'Quick colors',kSize:'Smaller / bigger size',kInk:'Hide / show ink',kUndo:'Undo / redo',kPages:'Previous / next page',kDel:'Delete selection',
@@ -572,9 +573,12 @@ function drawPattern(c,vb,z,tpl,dk=isDarkPaper(),k=1){if(!tpl||tpl==='blank')ret
   if(tpl==='margin'&&vb.x<=0&&x1>=0){c.strokeStyle=dk?'rgba(255,130,130,'+(.35*k)+')':'rgba(214,64,64,'+(.42*k)+')';c.lineWidth=1.5/z;c.beginPath();c.moveTo(0,vb.y);c.lineTo(0,y1);c.stroke()}}
  c.restore()}
 let hlLayer=null;
+const badSeen=new Set();
+function badObj(o,e){if(o.asset){const b=bmp.get(o.asset);if(b){b.full=null;b.small=null;b.ls=null}}   // drop the broken bitmap so it reloads
+ if(!badSeen.has(o.id)){badSeen.add(o.id);logErr('draw '+o.t,e)}}
 function drawList(c,list,x0,y0,x1,y1){let hls=null;if(usePatches&&board&&(board.hideInk||board.hideBg))list=list.filter(o=>o.t==='image'&&o.pdf?!board.hideBg:!board.hideInk);
  for(const o of list){if(o.id===editingId||erasing.has(o.id))continue;const b=bbox(o);if(b.x>x1||b.y>y1||b.x+b.w<x0||b.y+b.h<y0)continue;
-  if(o.t==='stroke'&&o.pen==='hl'&&!(playFade&&o.rec&&o.rec.id===playFade.id&&o.rec.t>playFade.ms)){(hls||(hls=[])).push(o);continue}drawObj(c,o)}
+  if(o.t==='stroke'&&o.pen==='hl'&&!(playFade&&o.rec&&o.rec.id===playFade.id&&o.rec.t>playFade.ms)){(hls||(hls=[])).push(o);continue}try{drawObj(c,o)}catch(e){badObj(o,e)}}
  if(!hls)return;const T=c.getTransform(),hb=unionBox(hls),cw=c.canvas.width,ch=c.canvas.height;
  const ax=Math.max(x0,hb.x),ay=Math.max(y0,hb.y),bx=Math.min(x1,hb.x+hb.w),by=Math.min(y1,hb.y+hb.h);if(bx<=ax||by<=ay)return;
  const dx0=Math.max(0,Math.floor(T.a*ax+T.e)-2),dy0=Math.max(0,Math.floor(T.d*ay+T.f)-2),dx1=Math.min(cw,Math.ceil(T.a*bx+T.e)+2),dy1=Math.min(ch,Math.ceil(T.d*by+T.f)+2),lw=dx1-dx0,lh=dy1-dy0;if(lw<1||lh<1)return;
@@ -596,17 +600,20 @@ function drawPartial(c,W,H,v,dpr,box){const m=3/v.z;let x0=box.x-m,y0=box.y-m,x1
  drawList(c,board.objs,x0,y0,x1,y1);if(usePatches)drawHits(c,v.z,x0,y0,x1,y1);c.restore()}
 /* ================= canvas & camera ================= */
 const stage=$('#stage');let cv=$('#board'),lv=$('#live'),tp=$('#tip'),ctx=cv.getContext('2d'),lctx=lv.getContext('2d'),tctx=tp.getContext('2d');
+const APP_V='v28';
+function logErr(where,e){try{const l=LS.get('errs',[]);l.push({t:Date.now(),w:where,m:String((e&&(e.name?e.name+': ':'')+(e.message||''))||e).slice(0,180),v:APP_V});LS.set('errs',l.slice(-10))}catch(_){}console.error(where,e)}
+window.addEventListener('error',e=>logErr('error',e.error||e.message));window.addEventListener('unhandledrejection',e=>logErr('promise',e.reason));
 let W=0,H=0,DPR=1,stageRect={left:0,top:0},lowMem=false;
 function resize(){const r=stage.getBoundingClientRect();stageRect=r;W=r.width;H=r.height;DPR=Math.min(lowMem?1.5:2,window.devicePixelRatio||1);
  for(const c of[cv,lv,tp]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}if(live&&live.mode==='draw')live.drawn=0;layoutTray();requestRender()}
 new ResizeObserver(()=>{if(board)resize()}).observe(stage);
 const V=()=>board.view;
 const toWorld=(sx,sy)=>({x:sx/V().z+V().x,y:sy/V().z+V().y});
-let rafPending=false,lastZoomTxt='',lastBg='',dirtyBox=null,fullDirty=false;
+let renderRetry=false,rafPending=false,lastZoomTxt='',lastBg='',dirtyBox=null,fullDirty=false;
 function requestRender(box){if(box&&box.w!=null&&!fullDirty){if(dirtyBox){const x0=Math.min(dirtyBox.x,box.x),y0=Math.min(dirtyBox.y,box.y),x1=Math.max(dirtyBox.x+dirtyBox.w,box.x+box.w),y1=Math.max(dirtyBox.y+dirtyBox.h,box.y+box.h);dirtyBox={x:x0,y:y0,w:x1-x0,h:y1-y0}}else dirtyBox={...box}}else{fullDirty=true;dirtyBox=null}
  if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;if(!board)return;const dbox=fullDirty?null:dirtyBox;fullDirty=false;dirtyBox=null;
  clampView();const bg=paperColor();if(bg!==lastBg){stage.style.background=bg;lastBg=bg}
- usePatches=true;try{if(dbox)drawPartial(ctx,W,H,V(),DPR,dbox);else drawScene(ctx,W,H,V(),DPR)}finally{usePatches=false}renderLive();updateSelUI();const zt=Math.round(V().z*100)+'%';if(zt!==lastZoomTxt){$('#zoomBtn').textContent=zt;lastZoomTxt=zt}scheduleHires();pgTick()})}
+ usePatches=true;try{if(dbox)drawPartial(ctx,W,H,V(),DPR,dbox);else drawScene(ctx,W,H,V(),DPR)}catch(e){logErr('render',e);try{if(ctx.reset)ctx.reset();else ctx.restore()}catch(_){}if(!renderRetry){renderRetry=true;setTimeout(()=>{renderRetry=false;requestRender()},60)}}finally{usePatches=false}try{renderLive()}catch(e){logErr('live',e)}updateSelUI();const zt=Math.round(V().z*100)+'%';if(zt!==lastZoomTxt){$('#zoomBtn').textContent=zt;lastZoomTxt=zt}scheduleHires();pgTick()})}
 let guardT=0,guardN=0;
 let probe=null;function canvasBlank(){try{if(!probe){probe=document.createElement('canvas');probe.width=probe.height=1}const p=probe.getContext('2d',{willReadFrequently:true});p.clearRect(0,0,1,1);p.drawImage(cv,1,1,1,1,0,0,1,1);return p.getImageData(0,0,1,1).data[3]===0}catch(e){return false}}   // read through a 1px canvas so the board canvas stays GPU-fast
 function guardSoon(ms=350){clearTimeout(guardT);guardT=setTimeout(()=>{if(!board||live||gesture)return guardSoon(600);if(isLost()){rebuildCanvases();return}requestRender();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(board&&canvasBlank())recoverCanvas()}))},ms)}
@@ -630,7 +637,7 @@ let live=null;
 const LASER_MS=2000;let laserPts=[],laserRaf=0,liveRaf=0,liveClearTok=0,liveHold=false;
 function setT(c){const v=V();c.setTransform(DPR*v.z,0,0,DPR*v.z,-v.x*v.z*DPR,-v.y*v.z*DPR)}
 function clearC(c){c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,c.canvas.width,c.canvas.height)}
-function requestLive(){if(liveRaf)return;liveRaf=requestAnimationFrame(()=>{liveRaf=0;if(board)renderLive()})}
+function requestLive(){if(liveRaf)return;liveRaf=requestAnimationFrame(()=>{liveRaf=0;if(board)try{renderLive()}catch(e){logErr('live',e)}})}
 function renderLive(){if(!board)return;if(liveHold&&!live&&!laserPts.length)return;liveHold=false;clearC(tctx);const v=V();setT(tctx);drawZ=v.z*DPR;const L=live;
  if(L){
   if(L.mode==='draw'){
@@ -1139,6 +1146,12 @@ function quickRow(){const row=document.createElement('div');row.className='qc';
 function setQuick(i){const c=S.quick[i];if(!c)return;S.pen.color=c;if(S.tool!=='pen')setTool('pen');else{saveSettings();buildTray()}if(!$('#opts').hidden&&$('#opts').dataset.k==='pen')openOpts()}
 function bumpSize(d){const P=S.tool==='hl'?S.hl:S.tool==='eraser'?S.eraser:S.tool==='pen'?S.pen:null;if(!P||P.size==null)return;const lo=S.tool==='hl'?6:1,hi=S.tool==='hl'?48:S.tool==='eraser'?120:24,st=P.size<4?.5:1;
  P.size=clamp(Math.round((P.size+d*st)*2)/2,lo,hi);saveSettings();toast(t('size')+': '+P.size,900);if(!$('#opts').hidden)openOpts()}
+function supportInfo(){const l=LS.get('errs',[]),f=n=>new Date(n).toLocaleString('en-GB');
+ return[APP_V+' · '+navigator.userAgent.replace(/^Mozilla\/5.0 /,'').slice(0,110),'screen '+Math.round(W)+'×'+Math.round(H)+' @'+DPR+' canvas '+cv.width+'×'+cv.height+(lowMem?' low':'')+(isLost()?' LOST':''),
+  'objs '+(board?board.objs.length:0)+' imgs '+(board?board.objs.filter(o=>o.t==='image').length:0)+' bmp '+bmp.size+' patches '+patches.size,
+  ...(l.length?l.slice().reverse().map(e=>f(e.t)+' ['+e.v+'] '+e.w+': '+e.m):[t('noErrors')])].join('\n')}
+function supportModal(){const pre=document.createElement('pre');pre.className='sup';pre.textContent=supportInfo();
+ modal(t('supportInfo'),pre,[[t('clearLog'),'ghost',()=>{LS.set('errs',[]);toast(t('logCleared'))}],[t('copyInfo'),'primary',async()=>{try{await navigator.clipboard.writeText(pre.textContent);toast(t('copied'))}catch(e){}}]])}
 function keysModal(){const rows=[['P','pen'],['H','hl'],['E','eraser'],['L','lasso'],['T','text'],['S','shape'],['K','laser'],['G','space'],['V / Space','hand'],['1 – 5','kQuick'],['[  ]','kSize'],['I','kInk'],['Ctrl+Z / Ctrl+Shift+Z','kUndo'],['Ctrl+F','find'],['Ctrl+P','print'],['PageUp / PageDown','kPages'],['Delete','kDel'],['?','keys']];
  const g=document.createElement('div');g.className='keys';rows.forEach(([k,l])=>{const a=document.createElement('kbd');a.textContent=k;const b=document.createElement('span');b.textContent=t(l);g.append(a,b)});modal(t('keys'),g,[[t('close'),'primary']])}
 function setTool(k){if(!ted.hidden)commitText();S.tool=k;saveSettings();if(k!=='lasso')clearSel();buildTray();stage.style.cursor=k==='hand'?'grab':k==='text'?'text':k==='space'?'row-resize':'crosshair'}
@@ -1191,7 +1204,8 @@ function openMenu(){const m=$('#menu');m.innerHTML='';
    menuItem('<path d="M12 3v12M7 10l5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>','mBackup',()=>exportBackup(board.meta,board.objs))]),sep(),
   lbl('settings'),toggleRow('penOnly',S.penOnly||penSeen,v=>{S.penOnly=v;if(!v){penSeen=false;LS.set('penSeen',false)}saveSettings()}),hint('penOnlyHint'),toggleRow('twoFinger',S.twoFingerUndo,v=>{S.twoFingerUndo=v;saveSettings()}),
   toggleRow('theme',isDarkUI(),v=>{themePref=v?'dark':'light';LS.set('theme',themePref);applyTheme()}),
-  menuItem('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>','langName',toggleLang));
+  menuItem('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>','langName',toggleLang),
+  menuItem('<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/>','supportInfo',supportModal));
  m.hidden=false;$('#opts').hidden=true}
 function closePops(){$('#opts').hidden=true;$('#menu').hidden=true;$('#ctx').hidden=true}
 
