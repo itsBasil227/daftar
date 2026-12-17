@@ -601,20 +601,25 @@ function drawPartial(c,W,H,v,dpr,box){const m=3/v.z;let x0=box.x-m,y0=box.y-m,x1
 /* ================= canvas & camera ================= */
 let softCanvas=!!LS.get('softCanvas',false);const ctxOpt=()=>softCanvas?{willReadFrequently:true}:{};
 const stage=$('#stage');let cv=$('#board'),lv=$('#live'),tp=$('#tip'),ctx=cv.getContext('2d',ctxOpt()),lctx=lv.getContext('2d',ctxOpt()),tctx=tp.getContext('2d',ctxOpt());
-const APP_V='v31';
+const APP_V='v32';
 function logErr(where,e){try{const l=LS.get('errs',[]);l.push({t:Date.now(),w:where,m:String((e&&(e.name?e.name+': ':'')+(e.message||''))||e).slice(0,180),v:APP_V});LS.set('errs',l.slice(-10))}catch(_){}console.error(where,e)}
 window.addEventListener('error',e=>logErr('error',e.error||e.message));window.addEventListener('unhandledrejection',e=>logErr('promise',e.reason));
 let W=0,H=0,DPR=1,stageRect={left:0,top:0},lowMem=false,dprCap=2,lostFixT=0,lostTries=0;const DPR_STEPS=[2,1.5,1.25,1,.75];
 function resize(){const r=stage.getBoundingClientRect();stageRect=r;W=r.width;H=r.height;DPR=Math.min(dprCap,window.devicePixelRatio||1);DPR*=Math.min(1,Math.sqrt(7e6/Math.max(1,W*H*DPR*DPR)),4096/Math.max(1,W*DPR,H*DPR));
- for(const c of[cv,lv,tp]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}if(live&&live.mode==='draw')live.drawn=0;layoutTray();requestRender()}
+ lastView=null;dropSnap();for(const c of[cv,lv,tp]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}if(live&&live.mode==='draw')live.drawn=0;layoutTray();requestRender()}
 new ResizeObserver(()=>{if(board)resize()}).observe(stage);
 const V=()=>board.view;
 const toWorld=(sx,sy)=>({x:sx/V().z+V().x,y:sy/V().z+V().y});
-let renderRetry=false,rafPending=false,lastZoomTxt='',lastBg='',dirtyBox=null,fullDirty=false;
-function requestRender(box){if(box&&box.w!=null&&!fullDirty){if(dirtyBox){const x0=Math.min(dirtyBox.x,box.x),y0=Math.min(dirtyBox.y,box.y),x1=Math.max(dirtyBox.x+dirtyBox.w,box.x+box.w),y1=Math.max(dirtyBox.y+dirtyBox.h,box.y+box.h);dirtyBox={x:x0,y:y0,w:x1-x0,h:y1-y0}}else dirtyBox={...box}}else{fullDirty=true;dirtyBox=null}
- if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;if(!board)return;if(isLost()){fixLost();fullDirty=true;dirtyBox=null;return}const dbox=fullDirty?null:dirtyBox;fullDirty=false;dirtyBox=null;
+let viewReq=null,lastView=null,snap=null,snapView=null,crispT=0,renderMs=0,renderKind='',renderRetry=false,rafPending=false,lastZoomTxt='',lastBg='',dirtyBox=null,fullDirty=false;
+function requestRender(box){
+ if(box==='pan'||box==='zoom'){if(!fullDirty&&!dirtyBox)viewReq=(viewReq==='zoom'||box==='zoom')?'zoom':'pan';else{fullDirty=true;dirtyBox=null;viewReq=null}box=null;if(rafPending)return}
+ else if(box&&box.w!=null&&viewReq){fullDirty=true;dirtyBox=null;viewReq=null;box=null}
+ if(box&&box.w!=null&&!fullDirty){if(dirtyBox){const x0=Math.min(dirtyBox.x,box.x),y0=Math.min(dirtyBox.y,box.y),x1=Math.max(dirtyBox.x+dirtyBox.w,box.x+box.w),y1=Math.max(dirtyBox.y+dirtyBox.h,box.y+box.h);dirtyBox={x:x0,y:y0,w:x1-x0,h:y1-y0}}else dirtyBox={...box}}else if(!viewReq){fullDirty=true;dirtyBox=null}
+ if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;if(!board)return;if(isLost()){fixLost();fullDirty=true;dirtyBox=null;return}const dbox=fullDirty?null:dirtyBox,vr=fullDirty||dirtyBox?null:viewReq;fullDirty=false;dirtyBox=null;viewReq=null;
  clampView();const bg=paperColor();if(bg!==lastBg){stage.style.background=bg;lastBg=bg}
- usePatches=true;try{if(dbox)drawPartial(ctx,W,H,V(),DPR,dbox);else drawScene(ctx,W,H,V(),DPR)}catch(e){logErr('render',e);try{if(ctx.reset)ctx.reset();else ctx.restore()}catch(_){}if(!renderRetry){renderRetry=true;setTimeout(()=>{renderRetry=false;requestRender()},60)}}finally{usePatches=false}try{renderLive()}catch(e){logErr('live',e)}updateSelUI();const zt=Math.round(V().z*100)+'%';if(zt!==lastZoomTxt){$('#zoomBtn').textContent=zt;lastZoomTxt=zt}scheduleHires();pgTick()})}
+ usePatches=true;const t0=performance.now();try{if(dbox){drawPartial(ctx,W,H,V(),DPR,dbox);renderKind='part'}
+  else if(vr&&(snapView||vr==='zoom')&&zoomBlit())renderKind='zoom';else if(vr==='pan'&&blitView())renderKind='pan';
+  else{drawScene(ctx,W,H,V(),DPR);renderKind='full';dropSnap()}renderMs=Math.round((performance.now()-t0)*10)/10;const v=V();lastView={x:v.x,y:v.y,z:v.z,W,H,D:DPR}}catch(e){logErr('render',e);try{if(ctx.reset)ctx.reset();else ctx.restore()}catch(_){}if(!renderRetry){renderRetry=true;setTimeout(()=>{renderRetry=false;requestRender()},60)}}finally{usePatches=false}try{renderLive()}catch(e){logErr('live',e)}updateSelUI();const zt=Math.round(V().z*100)+'%';if(zt!==lastZoomTxt){$('#zoomBtn').textContent=zt;lastZoomTxt=zt}scheduleHires();pgTick()})}
 let guardT=0,guardN=0;
 let probe=null;function canvasBlank(){try{if(!probe){probe=document.createElement('canvas');probe.width=probe.height=1}const p=probe.getContext('2d',{willReadFrequently:true});p.clearRect(0,0,1,1);p.drawImage(cv,1,1,1,1,0,0,1,1);return p.getImageData(0,0,1,1).data[3]===0}catch(e){return false}}   // read through a 1px canvas so the board canvas stays GPU-fast
 function guardSoon(ms=350){clearTimeout(guardT);guardT=setTimeout(()=>{if(!board||live||gesture)return guardSoon(600);if(isLost()){fixLost();return}requestRender();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(board&&canvasBlank())recoverCanvas()}))},ms)}
@@ -633,7 +638,22 @@ function wireCanvas(c){c.addEventListener('contextlost',()=>fixLost());   // nev
 function rebuildCanvases(){if(!softCanvas){softCanvas=true;LS.set('softCanvas',true)}logErr('canvas','rebuild on CPU at '+dprCap);const mk=old=>{const c=document.createElement('canvas');c.id=old.id;old.replaceWith(c);wireCanvas(c);return c};
  cv=mk(cv);lv=mk(lv);tp=mk(tp);ctx=cv.getContext('2d',ctxOpt());lctx=lv.getContext('2d',ctxOpt());tctx=tp.getContext('2d',ctxOpt());if(board)resize()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&board){requestRender();guardSoon(200)}});
-function setZoomAt(z,sx,sy){const v=V(),w=toWorld(sx,sy);v.z=clamp(z,.03,10);v.x=w.x-sx/v.z;v.y=w.y-sy/v.z;requestRender();scheduleSave(false)}
+/* fast view changes: pan copies the last frame and paints only the newly exposed strips; zoom scales a snapshot, then repaints sharp */
+function blitView(){const v=V(),L=lastView;if(!L||L.z!==v.z||L.W!==W||L.H!==H||L.D!==DPR)return false;const k=v.z*DPR;
+ const rx=Math.round((L.x-v.x)*k),ry=Math.round((L.y-v.y)*k);if(Math.abs(rx)>cv.width*.7||Math.abs(ry)>cv.height*.7)return false;
+ v.x=L.x-rx/k;v.y=L.y-ry/k;if(!rx&&!ry)return true;   // snap to whole device pixels so the copy stays sharp
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='copy';ctx.drawImage(cv,rx,ry);ctx.restore();
+ const vw=W/v.z,vh=H/v.z,e=2/k;
+ if(rx>0)drawPartial(ctx,W,H,v,DPR,{x:v.x,y:v.y,w:rx/k+e,h:vh});else if(rx<0)drawPartial(ctx,W,H,v,DPR,{x:v.x+vw+rx/k-e,y:v.y,w:-rx/k+e,h:vh});
+ if(ry>0)drawPartial(ctx,W,H,v,DPR,{x:v.x,y:v.y,w:vw,h:ry/k+e});else if(ry<0)drawPartial(ctx,W,H,v,DPR,{x:v.x,y:v.y+vh+ry/k-e,w:vw,h:-ry/k+e});
+ clearTimeout(crispT);crispT=setTimeout(()=>{crispT=0;requestRender()},250);return true}   // one clean full frame once panning stops
+function zoomBlit(){const v=V(),L=lastView;if(!L||L.W!==W||L.H!==H||L.D!==DPR)return false;
+ if(!snapView){try{snap=snap||document.createElement('canvas');snap.width=cv.width;snap.height=cv.height;snap.getContext('2d').drawImage(cv,0,0)}catch(e){return false}snapView={...L}}
+ const s=v.z/snapView.z,dx=(snapView.x-v.x)*v.z*DPR,dy=(snapView.y-v.y)*v.z*DPR;
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=paperColor();ctx.fillRect(0,0,cv.width,cv.height);ctx.imageSmoothingQuality='low';ctx.drawImage(snap,dx,dy,snap.width*s,snap.height*s);ctx.restore();
+ clearTimeout(crispT);crispT=setTimeout(()=>{crispT=0;dropSnap();requestRender()},150);return true}
+function dropSnap(){snapView=null;if(snap){snap.width=0;snap.height=0;snap=null}}
+function setZoomAt(z,sx,sy){const v=V(),w=toWorld(sx,sy);v.z=clamp(z,.03,10);v.x=w.x-sx/v.z;v.y=w.y-sy/v.z;requestRender('zoom');scheduleSave(false)}
 function fitContent(){const v=V();if(isPaged()){const i=curPage(),r=pageRect(i);if(board.meta.layout==='single'){goPage(i);return}
   const z=clamp((W-32)/r.w,.05,1.5);v.z=z;v.x=r.x+r.w/2-W/2/z;v.y=r.y-16/z;requestRender();scheduleSave(false);return}if(isPdfMode()){const P=pdfBox();if(P){v.z=clamp((W-32)/P.w,.05,2);v.x=P.x+P.w/2-W/2/v.z;v.y=P.y-16/v.z;requestRender();scheduleSave(false);return}}const bb=unionBox(board.objs);if(!bb){v.x=-W/2;v.y=-60;v.z=1;requestRender();return}
  const m=40,z=clamp(Math.min((W-2*m)/bb.w,(H-2*m-80)/bb.h),.03,2);v.z=z;v.x=bb.x+bb.w/2-W/2/z;v.y=bb.y+bb.h/2-(H-70)/2/z;requestRender();scheduleSave(false)}
@@ -747,7 +767,7 @@ stage.addEventListener('pointerdown',e=>{
  if(live)return;startTool(e)});
 stage.addEventListener('pointermove',e=>{
  if(e.pointerType==='touch'&&touches.has(e.pointerId)){touches.set(e.pointerId,{...sp(e),t:touches.get(e.pointerId).t});if(gesture&&gesture.k==='pinch'){movePinch();return}}
- if(gesture&&gesture.k==='pan'&&gesture.ptr===e.pointerId){const p=sp(e),v=V();v.x=gesture.vx-(p.x-gesture.sx)/v.z;v.y=gesture.vy-(p.y-gesture.sy)/v.z;gesture.moved=Math.max(gesture.moved,Math.hypot(p.x-gesture.sx,p.y-gesture.sy));requestRender();return}
+ if(gesture&&gesture.k==='pan'&&gesture.ptr===e.pointerId){const p=sp(e),v=V();v.x=gesture.vx-(p.x-gesture.sx)/v.z;v.y=gesture.vy-(p.y-gesture.sy)/v.z;gesture.moved=Math.max(gesture.moved,Math.hypot(p.x-gesture.sx,p.y-gesture.sy));requestRender('pan');return}
  if(live&&live.ptr===e.pointerId){if(live.gotRaw&&live.mode==='draw'){if(e.getPredictedEvents)live.predEv=e.getPredictedEvents();updPred(live);requestLive();return}moveTool(e)}
  else if(!live&&!gesture&&e.buttons===0&&(e.pointerType==='mouse'||e.pointerType==='pen'))setHover(e)});
 if('onpointerrawupdate' in window)stage.addEventListener('pointerrawupdate',e=>{if(live&&live.ptr===e.pointerId&&live.mode==='draw'){live.gotRaw=true;moveTool(e)}});
@@ -758,11 +778,11 @@ function endPtr(e){if(board)guardSoon();if(e.pointerType==='pen')lastPen=perform
  if(live&&live.ptr===e.pointerId)endTool(e,e.type==='pointercancel')}
 stage.addEventListener('pointerup',endPtr);stage.addEventListener('pointercancel',endPtr);
 stage.addEventListener('wheel',e=>{if(!board)return;e.preventDefault();if(live)return;const p=sp(e);if(pageWheel(e))return;
- if(e.ctrlKey||e.metaKey)setZoomAt(V().z*Math.exp(-e.deltaY*.0075),p.x,p.y);else{V().x+=e.deltaX/V().z;V().y+=e.deltaY/V().z;requestRender();scheduleSave(false)}},{passive:false});
+ if(e.ctrlKey||e.metaKey)setZoomAt(V().z*Math.exp(-e.deltaY*.0075),p.x,p.y);else{V().x+=e.deltaX/V().z;V().y+=e.deltaY/V().z;requestRender('pan');scheduleSave(false)}},{passive:false});
 function startPan(e){const p=sp(e);gesture={k:'pan',ptr:e.pointerId,sx:p.x,sy:p.y,vx:V().x,vy:V().y,moved:0}}
 function startPinch(){const[a,b]=[...touches.values()];const mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};gesture={k:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:V().z,w:toWorld(mid.x,mid.y),t0:Math.min(a.t,b.t),gap:Math.abs(a.t-b.t),m0:mid,moved:0}}
 function movePinch(){const pts=[...touches.values()];if(pts.length<2)return;const[a,b]=pts,g=gesture,mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2},d=Math.hypot(a.x-b.x,a.y-b.y);
- const v=V();v.z=clamp(g.z0*d/g.d0,.03,10);v.x=g.w.x-mid.x/v.z;v.y=g.w.y-mid.y/v.z;g.moved=Math.max(g.moved,Math.hypot(mid.x-g.m0.x,mid.y-g.m0.y),Math.abs(d-g.d0));requestRender()}
+ const v=V();v.z=clamp(g.z0*d/g.d0,.03,10);v.x=g.w.x-mid.x/v.z;v.y=g.w.y-mid.y/v.z;g.moved=Math.max(g.moved,Math.hypot(mid.x-g.m0.x,mid.y-g.m0.y),Math.abs(d-g.d0));requestRender('zoom')}
 function endPinch(cancel){const g=gesture;gesture=null;touches.clear();scheduleSave(false);
  if(!g||cancel||!S.twoFingerUndo)return;const now=performance.now();
  if(now-g.t0<260&&g.gap<150&&g.moved<10&&now-lastPen>1500){const op=undoStack[undoStack.length-1];if(!op)return;
@@ -1164,7 +1184,7 @@ function setQuick(i){const c=S.quick[i];if(!c)return;S.pen.color=c;if(S.tool!=='
 function bumpSize(d){const P=S.tool==='hl'?S.hl:S.tool==='eraser'?S.eraser:S.tool==='pen'?S.pen:null;if(!P||P.size==null)return;const lo=S.tool==='hl'?6:1,hi=S.tool==='hl'?48:S.tool==='eraser'?120:24,st=P.size<4?.5:1;
  P.size=clamp(Math.round((P.size+d*st)*2)/2,lo,hi);saveSettings();toast(t('size')+': '+P.size,900);if(!$('#opts').hidden)openOpts()}
 function supportInfo(){const l=LS.get('errs',[]),f=n=>new Date(n).toLocaleString('en-GB');
- return[APP_V+' · '+navigator.userAgent.replace(/^Mozilla\/5.0 /,'').slice(0,110),'screen '+Math.round(W)+'×'+Math.round(H)+' @'+DPR+' canvas '+cv.width+'×'+cv.height+(lowMem?' cap '+dprCap:'')+(softCanvas?' cpu':' gpu')+(isLost()?' LOST':''),
+ return[APP_V+' · '+navigator.userAgent.replace(/^Mozilla\/5.0 /,'').slice(0,110),'screen '+Math.round(W)+'×'+Math.round(H)+' @'+DPR+' canvas '+cv.width+'×'+cv.height+(lowMem?' cap '+dprCap:'')+(softCanvas?' cpu':' gpu')+' · last frame '+renderKind+' '+renderMs+'ms'+(isLost()?' LOST':''),
   'objs '+(board?board.objs.length:0)+' imgs '+(board?board.objs.filter(o=>o.t==='image').length:0)+' bmp '+bmp.size+' patches '+patches.size,
   ...(l.length?l.slice().reverse().map(e=>f(e.t)+' ['+e.v+'] '+e.w+': '+e.m):[t('noErrors')])].join('\n')}
 function supportModal(){const pre=document.createElement('pre');pre.className='sup';pre.textContent=supportInfo();
