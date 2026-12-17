@@ -601,7 +601,7 @@ function drawPartial(c,W,H,v,dpr,box){const m=3/v.z;let x0=box.x-m,y0=box.y-m,x1
 /* ================= canvas & camera ================= */
 let softCanvas=!!LS.get('softCanvas',false);const ctxOpt=()=>softCanvas?{willReadFrequently:true}:{};
 const stage=$('#stage');let cv=$('#board'),lv=$('#live'),tp=$('#tip'),ctx=cv.getContext('2d',ctxOpt()),lctx=lv.getContext('2d',ctxOpt()),tctx=tp.getContext('2d',ctxOpt());
-const APP_V='v30';
+const APP_V='v31';
 function logErr(where,e){try{const l=LS.get('errs',[]);l.push({t:Date.now(),w:where,m:String((e&&(e.name?e.name+': ':'')+(e.message||''))||e).slice(0,180),v:APP_V});LS.set('errs',l.slice(-10))}catch(_){}console.error(where,e)}
 window.addEventListener('error',e=>logErr('error',e.error||e.message));window.addEventListener('unhandledrejection',e=>logErr('promise',e.reason));
 let W=0,H=0,DPR=1,stageRect={left:0,top:0},lowMem=false,dprCap=2,lostFixT=0,lostTries=0;const DPR_STEPS=[2,1.5,1.25,1,.75];
@@ -638,7 +638,7 @@ function fitContent(){const v=V();if(isPaged()){const i=curPage(),r=pageRect(i);
   const z=clamp((W-32)/r.w,.05,1.5);v.z=z;v.x=r.x+r.w/2-W/2/z;v.y=r.y-16/z;requestRender();scheduleSave(false);return}if(isPdfMode()){const P=pdfBox();if(P){v.z=clamp((W-32)/P.w,.05,2);v.x=P.x+P.w/2-W/2/v.z;v.y=P.y-16/v.z;requestRender();scheduleSave(false);return}}const bb=unionBox(board.objs);if(!bb){v.x=-W/2;v.y=-60;v.z=1;requestRender();return}
  const m=40,z=clamp(Math.min((W-2*m)/bb.w,(H-2*m-80)/bb.h),.03,2);v.z=z;v.x=bb.x+bb.w/2-W/2/z;v.y=bb.y+bb.h/2-(H-70)/2/z;requestRender();scheduleSave(false)}
 /* ================= live layer ================= */
-let live=null;
+let live=null,hoverPt=null;
 const LASER_MS=2000;let laserPts=[],laserRaf=0,liveRaf=0,liveClearTok=0,liveHold=false;
 function setT(c){const v=V();c.setTransform(DPR*v.z,0,0,DPR*v.z,-v.x*v.z*DPR,-v.y*v.z*DPR)}
 function clearC(c){c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,c.canvas.width,c.canvas.height)}
@@ -658,6 +658,10 @@ function renderLive(){if(!board)return;if(liveHold&&!live&&!laserPts.length)retu
    tctx.beginPath();tctx.moveTo(vx,y0);tctx.lineTo(vx+vw,y0);tctx.moveTo(vx,y1);tctx.lineTo(vx+vw,y1);tctx.stroke();tctx.restore()}
   if(L.mode==='lasso'&&L.poly.length>2){tctx.save();tctx.setLineDash([6/v.z,5/v.z]);tctx.lineWidth=1.5/v.z;tctx.strokeStyle=L.col||'#2a46c4';tctx.fillStyle='rgba(42,70,196,.06)';tctx.beginPath();tctx.moveTo(L.poly[0],L.poly[1]);for(let i=2;i<L.poly.length;i+=2)tctx.lineTo(L.poly[i],L.poly[i+1]);tctx.closePath();tctx.fill();tctx.stroke();tctx.restore()}
   if(L.mode==='erase'&&L.cur){tctx.save();tctx.lineWidth=1.2/v.z;tctx.strokeStyle='rgba(120,130,150,.9)';tctx.fillStyle='rgba(120,130,150,.12)';tctx.beginPath();tctx.arc(L.cur.x,L.cur.y,S.eraser.size/2/v.z,0,Math.PI*2);tctx.fill();tctx.stroke();tctx.restore()}}
+ if(!L&&hoverPt){const t0=S.tool;tctx.save();
+  if(t0==='eraser'){tctx.lineWidth=1.2/v.z;tctx.strokeStyle='rgba(120,130,150,.9)';tctx.beginPath();tctx.arc(hoverPt.x,hoverPt.y,S.eraser.size/2/v.z,0,Math.PI*2);tctx.stroke()}
+  else{const hl=t0==='hl',r=Math.max(1.5,(hl?S.hl.size:S.pen.size)/2)/v.z;tctx.globalAlpha=hl?.45:.75;tctx.fillStyle=inkColor(hl?S.hl.color:S.pen.color);tctx.beginPath();tctx.arc(hoverPt.x,hoverPt.y,r,0,Math.PI*2);tctx.fill();
+   tctx.globalAlpha=.55;tctx.lineWidth=1/v.z;tctx.strokeStyle=isDarkPaper()?'#fff':'#000';tctx.beginPath();tctx.arc(hoverPt.x,hoverPt.y,r+1/v.z,0,Math.PI*2);tctx.stroke()}tctx.restore()}
  if(laserPts.length){const now=performance.now();tctx.save();tctx.lineCap='round';tctx.lineJoin='round';
   for(let i=1;i<laserPts.length;i++){const a=laserPts[i-1],b=laserPts[i],age=(now-b.t)/LASER_MS;if(age>=1||b.brk)continue;tctx.globalAlpha=age<.6?1:1-(age-.6)/.4;tctx.strokeStyle='#ff2d55';tctx.lineWidth=(6*(1-age)+2)/v.z;tctx.beginPath();tctx.moveTo(a.x,a.y);tctx.lineTo(b.x,b.y);tctx.stroke()}
   const last=laserPts[laserPts.length-1];if(now-last.t<LASER_MS&&L&&L.mode==='laser'){tctx.globalAlpha=1;tctx.fillStyle='#ff2d55';tctx.shadowColor='#ff2d55';tctx.shadowBlur=14;tctx.beginPath();tctx.arc(last.x,last.y,6/v.z,0,Math.PI*2);tctx.fill()}
@@ -744,7 +748,10 @@ stage.addEventListener('pointerdown',e=>{
 stage.addEventListener('pointermove',e=>{
  if(e.pointerType==='touch'&&touches.has(e.pointerId)){touches.set(e.pointerId,{...sp(e),t:touches.get(e.pointerId).t});if(gesture&&gesture.k==='pinch'){movePinch();return}}
  if(gesture&&gesture.k==='pan'&&gesture.ptr===e.pointerId){const p=sp(e),v=V();v.x=gesture.vx-(p.x-gesture.sx)/v.z;v.y=gesture.vy-(p.y-gesture.sy)/v.z;gesture.moved=Math.max(gesture.moved,Math.hypot(p.x-gesture.sx,p.y-gesture.sy));requestRender();return}
- if(live&&live.ptr===e.pointerId)moveTool(e)});
+ if(live&&live.ptr===e.pointerId){if(live.gotRaw&&live.mode==='draw'){if(e.getPredictedEvents)live.predEv=e.getPredictedEvents();updPred(live);requestLive();return}moveTool(e)}
+ else if(!live&&!gesture&&e.buttons===0&&(e.pointerType==='mouse'||e.pointerType==='pen'))setHover(e)});
+if('onpointerrawupdate' in window)stage.addEventListener('pointerrawupdate',e=>{if(live&&live.ptr===e.pointerId&&live.mode==='draw'){live.gotRaw=true;moveTool(e)}});
+stage.addEventListener('pointerleave',()=>{if(hoverPt){hoverPt=null;requestLive()}});
 function endPtr(e){if(board)guardSoon();if(e.pointerType==='pen')lastPen=performance.now();
  if(e.pointerType==='touch'&&touches.has(e.pointerId)){touches.delete(e.pointerId);if(gesture&&gesture.k==='pinch'){if(touches.size<2)endPinch(e.type==='pointercancel');return}}
  if(gesture&&gesture.k==='pan'&&gesture.ptr===e.pointerId){const g=gesture;gesture=null;scheduleSave(false);if(pageSwipe(g,e))return;if(g.moved<6&&e.type!=='pointercancel'&&(S.tool==='hand'||!touchDraws()))(seekTap(toWorld(sp(e).x,sp(e).y))||tapTape(toWorld(sp(e).x,sp(e).y)));return}
@@ -795,6 +802,7 @@ function moveTool(e){const L=live,co=e.getCoalescedEvents?e.getCoalescedEvents()
     const al=fc=>1/(1+1/(2*Math.PI*fc*dt)),rdx=(w.x-f.x)/dt,rdy=(w.y-f.y)/dt,ad=al(1.2);f.dx+=(rdx-f.dx)*ad;f.dy+=(rdy-f.dy)*ad;
     const a=al(Math.max(.6,9-st.smooth*.08)+.03*Math.hypot(f.dx,f.dy)*z);f.x+=(w.x-f.x)*a;f.y+=(w.y-f.y)*a;
     const m=P.length;if(Math.hypot(f.x-P[m-3],f.y-P[m-2])*z>=.35)P.push(f.x,f.y,pr)}
+   {const dd=Math.hypot(w.x-last.x,w.y-last.y)*V().z,dtm=Math.max(1,ev.timeStamp-last.t);L.vel=(L.vel||0)*.6+dd/dtm*.4}
    L.last={x:w.x,y:w.y,t:ev.timeStamp};L.rawPt={x:w.x,y:w.y};if(Math.hypot(p.x-L.anchor.x,p.y-L.anchor.y)>3){L.anchor=p;armHold()}}
   else if(L.mode==='erase'){L.cur=w;eraseAt(w)}
   else if(L.mode==='lasso'){L.poly.push(w.x,w.y)}
@@ -803,8 +811,12 @@ function moveTool(e){const L=live,co=e.getCoalescedEvents?e.getCoalescedEvents()
   else if(L.mode==='tape'){const mn=26/V().z;let x=Math.min(L.start.x,w.x),y=Math.min(L.start.y,w.y),tw=Math.abs(w.x-L.start.x),th=Math.abs(w.y-L.start.y);L.drag=Math.hypot(tw,th)*V().z;
    if(th<mn){y+=th/2-mn/2;th=mn}if(tw<mn){x+=tw/2-mn/2;tw=mn}L.obj={id:'live',t:'tape',x,y,w:tw,h:th,color:S.tape.color,hidden:true}}
   else if(L.mode==='laser'){laserPts.push({x:w.x,y:w.y,t:performance.now()})}}
- if(L.mode==='draw'&&!L.snap&&S.tool!=='hl'){const arr=[];if(L.rawPt)arr.push(L.rawPt);if(false){for(const pv of []){const q=sp(pv);arr.push(toWorld(q.x,q.y))}}L.pred=arr}
+ if(L.mode==='draw'){if(e.type==='pointermove'&&e.getPredictedEvents)L.predEv=e.getPredictedEvents();updPred(L)}
  requestLive()}
+function updPred(L){if(L.snap||S.tool==='hl'||!L.rawPt){L.pred=null;return}const arr=[L.rawPt],pe=L.predEv;
+ if(pe&&pe.length&&L.vel>.15){const q=sp(pe[Math.min(pe.length-1,1)]),pw=toWorld(q.x,q.y),dx=pw.x-L.rawPt.x,dy=pw.y-L.rawPt.y,d=Math.hypot(dx,dy)*V().z;
+  if(d>.8&&d<36)arr.push({x:L.rawPt.x+dx*.55,y:L.rawPt.y+dy*.55})}L.pred=arr}
+function setHover(e){if(!board||!['pen','hl','eraser'].includes(S.tool)){if(hoverPt){hoverPt=null;requestLive()}return}const p=sp(e);hoverPt=toWorld(p.x,p.y);requestLive()}
 function makeShape(kind,a,b){const base={id:uid(),t:'shape',kind,color:S.shape.color,size:S.shape.size/V().z};
  if(kind==='line'||kind==='arrow')return{...base,pts:[a.x,a.y,b.x,b.y]};return{...base,x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)}}
 function eraseAt(w){const L=live,prev=L&&L.ePrev;L.ePrev=w;const r=S.eraser.size/2/V().z;
@@ -1159,7 +1171,7 @@ function supportModal(){const pre=document.createElement('pre');pre.className='s
  modal(t('supportInfo'),pre,[[t('clearLog'),'ghost',()=>{LS.set('errs',[]);toast(t('logCleared'))}],[t('copyInfo'),'primary',async()=>{try{await navigator.clipboard.writeText(pre.textContent);toast(t('copied'))}catch(e){}}]])}
 function keysModal(){const rows=[['P','pen'],['H','hl'],['E','eraser'],['L','lasso'],['T','text'],['S','shape'],['K','laser'],['G','space'],['V / Space','hand'],['1 – 5','kQuick'],['[  ]','kSize'],['I','kInk'],['Ctrl+Z / Ctrl+Shift+Z','kUndo'],['Ctrl+F','find'],['Ctrl+P','print'],['PageUp / PageDown','kPages'],['Delete','kDel'],['?','keys']];
  const g=document.createElement('div');g.className='keys';rows.forEach(([k,l])=>{const a=document.createElement('kbd');a.textContent=k;const b=document.createElement('span');b.textContent=t(l);g.append(a,b)});modal(t('keys'),g,[[t('close'),'primary']])}
-function setTool(k){if(!ted.hidden)commitText();S.tool=k;saveSettings();if(k!=='lasso')clearSel();buildTray();stage.style.cursor=k==='hand'?'grab':k==='text'?'text':k==='space'?'row-resize':'crosshair'}
+function setTool(k){if(!ted.hidden)commitText();S.tool=k;saveSettings();if(k!=='lasso')clearSel();buildTray();stage.style.cursor=k==='hand'?'grab':k==='text'?'text':k==='space'?'row-resize':['pen','hl','eraser'].includes(k)?'none':'crosshair';hoverPt=null;if(board)requestLive()}
 function swatches(list,cur,onPick,allowCustom=true){const row=document.createElement('div');row.className='row';
  list.forEach(c=>{const b=document.createElement('button');b.className='sw'+(c===cur?' on':'');b.style.background=c;b.setAttribute('aria-label',c);b.onclick=()=>onPick(c);row.appendChild(b)});
  if(allowCustom){const b=document.createElement('label');b.className='sw custom'+(list.includes(cur)?'':' on');const inp=document.createElement('input');inp.type='color';inp.value=/^#[0-9a-f]{6}$/i.test(cur)?cur:'#000000';inp.oninput=()=>onPick(inp.value);b.appendChild(inp);row.appendChild(b)}return row}
