@@ -600,32 +600,36 @@ function drawPartial(c,W,H,v,dpr,box){const m=3/v.z;let x0=box.x-m,y0=box.y-m,x1
  drawList(c,board.objs,x0,y0,x1,y1);if(usePatches)drawHits(c,v.z,x0,y0,x1,y1);c.restore()}
 /* ================= canvas & camera ================= */
 const stage=$('#stage');let cv=$('#board'),lv=$('#live'),tp=$('#tip'),ctx=cv.getContext('2d'),lctx=lv.getContext('2d'),tctx=tp.getContext('2d');
-const APP_V='v28';
+const APP_V='v29';
 function logErr(where,e){try{const l=LS.get('errs',[]);l.push({t:Date.now(),w:where,m:String((e&&(e.name?e.name+': ':'')+(e.message||''))||e).slice(0,180),v:APP_V});LS.set('errs',l.slice(-10))}catch(_){}console.error(where,e)}
 window.addEventListener('error',e=>logErr('error',e.error||e.message));window.addEventListener('unhandledrejection',e=>logErr('promise',e.reason));
-let W=0,H=0,DPR=1,stageRect={left:0,top:0},lowMem=false;
-function resize(){const r=stage.getBoundingClientRect();stageRect=r;W=r.width;H=r.height;DPR=Math.min(lowMem?1.5:2,window.devicePixelRatio||1);
+let W=0,H=0,DPR=1,stageRect={left:0,top:0},lowMem=false,dprCap=2,lostFixT=0,lostTries=0;const DPR_STEPS=[2,1.5,1.25,1,.75];
+function resize(){const r=stage.getBoundingClientRect();stageRect=r;W=r.width;H=r.height;DPR=Math.min(dprCap,window.devicePixelRatio||1);DPR*=Math.min(1,Math.sqrt(7e6/Math.max(1,W*H*DPR*DPR)),4096/Math.max(1,W*DPR,H*DPR));
  for(const c of[cv,lv,tp]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}if(live&&live.mode==='draw')live.drawn=0;layoutTray();requestRender()}
 new ResizeObserver(()=>{if(board)resize()}).observe(stage);
 const V=()=>board.view;
 const toWorld=(sx,sy)=>({x:sx/V().z+V().x,y:sy/V().z+V().y});
 let renderRetry=false,rafPending=false,lastZoomTxt='',lastBg='',dirtyBox=null,fullDirty=false;
 function requestRender(box){if(box&&box.w!=null&&!fullDirty){if(dirtyBox){const x0=Math.min(dirtyBox.x,box.x),y0=Math.min(dirtyBox.y,box.y),x1=Math.max(dirtyBox.x+dirtyBox.w,box.x+box.w),y1=Math.max(dirtyBox.y+dirtyBox.h,box.y+box.h);dirtyBox={x:x0,y:y0,w:x1-x0,h:y1-y0}}else dirtyBox={...box}}else{fullDirty=true;dirtyBox=null}
- if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;if(!board)return;const dbox=fullDirty?null:dirtyBox;fullDirty=false;dirtyBox=null;
+ if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;if(!board)return;if(isLost()){fixLost();fullDirty=true;dirtyBox=null;return}const dbox=fullDirty?null:dirtyBox;fullDirty=false;dirtyBox=null;
  clampView();const bg=paperColor();if(bg!==lastBg){stage.style.background=bg;lastBg=bg}
  usePatches=true;try{if(dbox)drawPartial(ctx,W,H,V(),DPR,dbox);else drawScene(ctx,W,H,V(),DPR)}catch(e){logErr('render',e);try{if(ctx.reset)ctx.reset();else ctx.restore()}catch(_){}if(!renderRetry){renderRetry=true;setTimeout(()=>{renderRetry=false;requestRender()},60)}}finally{usePatches=false}try{renderLive()}catch(e){logErr('live',e)}updateSelUI();const zt=Math.round(V().z*100)+'%';if(zt!==lastZoomTxt){$('#zoomBtn').textContent=zt;lastZoomTxt=zt}scheduleHires();pgTick()})}
 let guardT=0,guardN=0;
 let probe=null;function canvasBlank(){try{if(!probe){probe=document.createElement('canvas');probe.width=probe.height=1}const p=probe.getContext('2d',{willReadFrequently:true});p.clearRect(0,0,1,1);p.drawImage(cv,1,1,1,1,0,0,1,1);return p.getImageData(0,0,1,1).data[3]===0}catch(e){return false}}   // read through a 1px canvas so the board canvas stays GPU-fast
-function guardSoon(ms=350){clearTimeout(guardT);guardT=setTimeout(()=>{if(!board||live||gesture)return guardSoon(600);if(isLost()){rebuildCanvases();return}requestRender();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(board&&canvasBlank())recoverCanvas()}))},ms)}
+function guardSoon(ms=350){clearTimeout(guardT);guardT=setTimeout(()=>{if(!board||live||gesture)return guardSoon(600);if(isLost()){fixLost();return}requestRender();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(board&&canvasBlank())recoverCanvas()}))},ms)}
 function recoverCanvas(){if(guardN++>4)return;console.warn('canvas went blank, freeing memory');for(const q of patches.values())freePatch(q);patches.clear();if(hlLayer){hlLayer.width=0;hlLayer.height=0;hlLayer=null}
  FULL_MAX=3;for(const e of bmp.values())if(e.full&&performance.now()-e.used>400){freeImg(e.full);e.full=null}const side=$('#pgSide');if(side)for(const o of side.querySelectorAll('canvas'))freeImg(o);
- if(!lowMem){lowMem=true;resize()}else rebuildCanvases();setTimeout(()=>{if(board&&canvasBlank())recoverCanvas()},500);sideFor='';pgUI()}
+ stepDownRes();resize();if(isLost())rebuildCanvases();setTimeout(()=>{if(board&&canvasBlank())recoverCanvas()},500);sideFor='';pgUI()}
 const isLost=()=>[ctx,lctx,tctx].some(x=>x.isContextLost&&x.isContextLost());
 let lostT=0;
-function wireCanvas(c){c.addEventListener('contextlost',()=>{clearTimeout(lostT);lostT=setTimeout(()=>{if(isLost())rebuildCanvases()},1200)});   // never preventDefault: that would stop the browser restoring it
+function stepDownRes(){const i=DPR_STEPS.findIndex(d=>d<dprCap);if(i<0)return false;dprCap=DPR_STEPS[i];lowMem=true;return true}
+// a lost canvas comes back when it is made smaller (same size fails again), so drop the resolution one step at a time
+function fixLost(){clearTimeout(lostFixT);lostFixT=setTimeout(()=>{if(!isLost()){lostTries=0;return}if(++lostTries>8)return;
+ const stepped=stepDownRes();logErr('canvas','lost → resolution '+dprCap+(stepped?'':' (min)'));if(board)resize();if(isLost())rebuildCanvases();if(isLost())fixLost();else{lostTries=0;if(board)requestRender()}},350)}
+function wireCanvas(c){c.addEventListener('contextlost',()=>fixLost());   // never preventDefault: that would stop the browser restoring it
  c.addEventListener('contextrestored',()=>{if(!isLost()){clearTimeout(lostT);if(board){if(live&&live.mode==='draw')live.drawn=0;requestRender()}}})}
 [cv,lv,tp].forEach(wireCanvas);
-function rebuildCanvases(){console.warn('canvas lost, rebuilding');const mk=old=>{const c=document.createElement('canvas');c.id=old.id;old.replaceWith(c);wireCanvas(c);return c};
+function rebuildCanvases(){logErr('canvas','rebuild at '+dprCap);const mk=old=>{const c=document.createElement('canvas');c.id=old.id;old.replaceWith(c);wireCanvas(c);return c};
  cv=mk(cv);lv=mk(lv);tp=mk(tp);ctx=cv.getContext('2d');lctx=lv.getContext('2d');tctx=tp.getContext('2d');if(board)resize()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&board){requestRender();guardSoon(200)}});
 function setZoomAt(z,sx,sy){const v=V(),w=toWorld(sx,sy);v.z=clamp(z,.03,10);v.x=w.x-sx/v.z;v.y=w.y-sy/v.z;requestRender();scheduleSave(false)}
@@ -1147,7 +1151,7 @@ function setQuick(i){const c=S.quick[i];if(!c)return;S.pen.color=c;if(S.tool!=='
 function bumpSize(d){const P=S.tool==='hl'?S.hl:S.tool==='eraser'?S.eraser:S.tool==='pen'?S.pen:null;if(!P||P.size==null)return;const lo=S.tool==='hl'?6:1,hi=S.tool==='hl'?48:S.tool==='eraser'?120:24,st=P.size<4?.5:1;
  P.size=clamp(Math.round((P.size+d*st)*2)/2,lo,hi);saveSettings();toast(t('size')+': '+P.size,900);if(!$('#opts').hidden)openOpts()}
 function supportInfo(){const l=LS.get('errs',[]),f=n=>new Date(n).toLocaleString('en-GB');
- return[APP_V+' · '+navigator.userAgent.replace(/^Mozilla\/5.0 /,'').slice(0,110),'screen '+Math.round(W)+'×'+Math.round(H)+' @'+DPR+' canvas '+cv.width+'×'+cv.height+(lowMem?' low':'')+(isLost()?' LOST':''),
+ return[APP_V+' · '+navigator.userAgent.replace(/^Mozilla\/5.0 /,'').slice(0,110),'screen '+Math.round(W)+'×'+Math.round(H)+' @'+DPR+' canvas '+cv.width+'×'+cv.height+(lowMem?' cap '+dprCap:'')+(isLost()?' LOST':''),
   'objs '+(board?board.objs.length:0)+' imgs '+(board?board.objs.filter(o=>o.t==='image').length:0)+' bmp '+bmp.size+' patches '+patches.size,
   ...(l.length?l.slice().reverse().map(e=>f(e.t)+' ['+e.v+'] '+e.w+': '+e.m):[t('noErrors')])].join('\n')}
 function supportModal(){const pre=document.createElement('pre');pre.className='sup';pre.textContent=supportInfo();
