@@ -595,7 +595,7 @@ function drawPartial(c,W,H,v,dpr,box){const m=3/v.z;let x0=box.x-m,y0=box.y-m,x1
  if(pageClipOn())clipToPage(c,v.z,true);if(isPaged())drawPages(c,x0,y0,x1,y1,v.z);else drawPattern(c,vb,v.z,board.meta.tpl);
  drawList(c,board.objs,x0,y0,x1,y1);if(usePatches)drawHits(c,v.z,x0,y0,x1,y1);c.restore()}
 /* ================= canvas & camera ================= */
-const stage=$('#stage'),cv=$('#board'),lv=$('#live'),tp=$('#tip'),ctx=cv.getContext('2d'),lctx=lv.getContext('2d'),tctx=tp.getContext('2d');
+const stage=$('#stage');let cv=$('#board'),lv=$('#live'),tp=$('#tip'),ctx=cv.getContext('2d'),lctx=lv.getContext('2d'),tctx=tp.getContext('2d');
 let W=0,H=0,DPR=1,stageRect={left:0,top:0},lowMem=false;
 function resize(){const r=stage.getBoundingClientRect();stageRect=r;W=r.width;H=r.height;DPR=Math.min(lowMem?1.5:2,window.devicePixelRatio||1);
  for(const c of[cv,lv,tp]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}if(live&&live.mode==='draw')live.drawn=0;layoutTray();requestRender()}
@@ -609,11 +609,17 @@ function requestRender(box){if(box&&box.w!=null&&!fullDirty){if(dirtyBox){const 
  usePatches=true;try{if(dbox)drawPartial(ctx,W,H,V(),DPR,dbox);else drawScene(ctx,W,H,V(),DPR)}finally{usePatches=false}renderLive();updateSelUI();const zt=Math.round(V().z*100)+'%';if(zt!==lastZoomTxt){$('#zoomBtn').textContent=zt;lastZoomTxt=zt}scheduleHires();pgTick()})}
 let guardT=0,guardN=0;
 let probe=null;function canvasBlank(){try{if(!probe){probe=document.createElement('canvas');probe.width=probe.height=1}const p=probe.getContext('2d',{willReadFrequently:true});p.clearRect(0,0,1,1);p.drawImage(cv,1,1,1,1,0,0,1,1);return p.getImageData(0,0,1,1).data[3]===0}catch(e){return false}}   // read through a 1px canvas so the board canvas stays GPU-fast
-function guardSoon(ms=350){clearTimeout(guardT);guardT=setTimeout(()=>{if(!board||live||gesture)return guardSoon(600);requestRender();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(board&&canvasBlank())recoverCanvas()}))},ms)}
+function guardSoon(ms=350){clearTimeout(guardT);guardT=setTimeout(()=>{if(!board||live||gesture)return guardSoon(600);if(isLost()){rebuildCanvases();return}requestRender();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(board&&canvasBlank())recoverCanvas()}))},ms)}
 function recoverCanvas(){if(guardN++>4)return;console.warn('canvas went blank, freeing memory');for(const q of patches.values())freePatch(q);patches.clear();if(hlLayer){hlLayer.width=0;hlLayer.height=0;hlLayer=null}
  FULL_MAX=3;for(const e of bmp.values())if(e.full&&performance.now()-e.used>400){freeImg(e.full);e.full=null}const side=$('#pgSide');if(side)for(const o of side.querySelectorAll('canvas'))freeImg(o);
- if(!lowMem){lowMem=true;resize()}else{for(const c of[cv,lv,tp]){const w=c.width;c.width=0;c.width=w}requestRender()}setTimeout(()=>{if(board&&canvasBlank())recoverCanvas()},500);sideFor='';pgUI()}
-for(const c of[cv,lv,tp]){c.addEventListener('contextlost',e=>e.preventDefault());c.addEventListener('contextrestored',()=>{if(board)requestRender()})}
+ if(!lowMem){lowMem=true;resize()}else rebuildCanvases();setTimeout(()=>{if(board&&canvasBlank())recoverCanvas()},500);sideFor='';pgUI()}
+const isLost=()=>[ctx,lctx,tctx].some(x=>x.isContextLost&&x.isContextLost());
+let lostT=0;
+function wireCanvas(c){c.addEventListener('contextlost',()=>{clearTimeout(lostT);lostT=setTimeout(()=>{if(isLost())rebuildCanvases()},1200)});   // never preventDefault: that would stop the browser restoring it
+ c.addEventListener('contextrestored',()=>{if(!isLost()){clearTimeout(lostT);if(board){if(live&&live.mode==='draw')live.drawn=0;requestRender()}}})}
+[cv,lv,tp].forEach(wireCanvas);
+function rebuildCanvases(){console.warn('canvas lost, rebuilding');const mk=old=>{const c=document.createElement('canvas');c.id=old.id;old.replaceWith(c);wireCanvas(c);return c};
+ cv=mk(cv);lv=mk(lv);tp=mk(tp);ctx=cv.getContext('2d');lctx=lv.getContext('2d');tctx=tp.getContext('2d');if(board)resize()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&board){requestRender();guardSoon(200)}});
 function setZoomAt(z,sx,sy){const v=V(),w=toWorld(sx,sy);v.z=clamp(z,.03,10);v.x=w.x-sx/v.z;v.y=w.y-sy/v.z;requestRender();scheduleSave(false)}
 function fitContent(){const v=V();if(isPaged()){const i=curPage(),r=pageRect(i);if(board.meta.layout==='single'){goPage(i);return}
