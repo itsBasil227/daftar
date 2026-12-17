@@ -599,8 +599,9 @@ function drawPartial(c,W,H,v,dpr,box){const m=3/v.z;let x0=box.x-m,y0=box.y-m,x1
  if(pageClipOn())clipToPage(c,v.z,true);if(isPaged())drawPages(c,x0,y0,x1,y1,v.z);else drawPattern(c,vb,v.z,board.meta.tpl);
  drawList(c,board.objs,x0,y0,x1,y1);if(usePatches)drawHits(c,v.z,x0,y0,x1,y1);c.restore()}
 /* ================= canvas & camera ================= */
-const stage=$('#stage');let cv=$('#board'),lv=$('#live'),tp=$('#tip'),ctx=cv.getContext('2d'),lctx=lv.getContext('2d'),tctx=tp.getContext('2d');
-const APP_V='v29';
+let softCanvas=!!LS.get('softCanvas',false);const ctxOpt=()=>softCanvas?{willReadFrequently:true}:{};
+const stage=$('#stage');let cv=$('#board'),lv=$('#live'),tp=$('#tip'),ctx=cv.getContext('2d',ctxOpt()),lctx=lv.getContext('2d',ctxOpt()),tctx=tp.getContext('2d',ctxOpt());
+const APP_V='v30';
 function logErr(where,e){try{const l=LS.get('errs',[]);l.push({t:Date.now(),w:where,m:String((e&&(e.name?e.name+': ':'')+(e.message||''))||e).slice(0,180),v:APP_V});LS.set('errs',l.slice(-10))}catch(_){}console.error(where,e)}
 window.addEventListener('error',e=>logErr('error',e.error||e.message));window.addEventListener('unhandledrejection',e=>logErr('promise',e.reason));
 let W=0,H=0,DPR=1,stageRect={left:0,top:0},lowMem=false,dprCap=2,lostFixT=0,lostTries=0;const DPR_STEPS=[2,1.5,1.25,1,.75];
@@ -622,15 +623,15 @@ function recoverCanvas(){if(guardN++>4)return;console.warn('canvas went blank, f
  stepDownRes();resize();if(isLost())rebuildCanvases();setTimeout(()=>{if(board&&canvasBlank())recoverCanvas()},500);sideFor='';pgUI()}
 const isLost=()=>[ctx,lctx,tctx].some(x=>x.isContextLost&&x.isContextLost());
 let lostT=0;
-function stepDownRes(){const i=DPR_STEPS.findIndex(d=>d<dprCap);if(i<0)return false;dprCap=DPR_STEPS[i];lowMem=true;return true}
+function stepDownRes(){const cur=Math.min(dprCap,DPR||dprCap),i=DPR_STEPS.findIndex(d=>d<cur-.01);if(i<0)return false;dprCap=DPR_STEPS[i];lowMem=true;return true}
 // a lost canvas comes back when it is made smaller (same size fails again), so drop the resolution one step at a time
 function fixLost(){clearTimeout(lostFixT);lostFixT=setTimeout(()=>{if(!isLost()){lostTries=0;return}if(++lostTries>8)return;
- const stepped=stepDownRes();logErr('canvas','lost → resolution '+dprCap+(stepped?'':' (min)'));if(board)resize();if(isLost())rebuildCanvases();if(isLost())fixLost();else{lostTries=0;if(board)requestRender()}},350)}
+ if(!softCanvas){logErr('canvas','lost → CPU canvas');rebuildCanvases()}else{const stepped=stepDownRes();logErr('canvas','lost → resolution '+dprCap+(stepped?'':' (min)'));if(board)resize();if(isLost())rebuildCanvases()}if(isLost())fixLost();else{lostTries=0;if(board)requestRender()}},350)}
 function wireCanvas(c){c.addEventListener('contextlost',()=>fixLost());   // never preventDefault: that would stop the browser restoring it
  c.addEventListener('contextrestored',()=>{if(!isLost()){clearTimeout(lostT);if(board){if(live&&live.mode==='draw')live.drawn=0;requestRender()}}})}
 [cv,lv,tp].forEach(wireCanvas);
-function rebuildCanvases(){logErr('canvas','rebuild at '+dprCap);const mk=old=>{const c=document.createElement('canvas');c.id=old.id;old.replaceWith(c);wireCanvas(c);return c};
- cv=mk(cv);lv=mk(lv);tp=mk(tp);ctx=cv.getContext('2d');lctx=lv.getContext('2d');tctx=tp.getContext('2d');if(board)resize()}
+function rebuildCanvases(){if(!softCanvas){softCanvas=true;LS.set('softCanvas',true)}logErr('canvas','rebuild on CPU at '+dprCap);const mk=old=>{const c=document.createElement('canvas');c.id=old.id;old.replaceWith(c);wireCanvas(c);return c};
+ cv=mk(cv);lv=mk(lv);tp=mk(tp);ctx=cv.getContext('2d',ctxOpt());lctx=lv.getContext('2d',ctxOpt());tctx=tp.getContext('2d',ctxOpt());if(board)resize()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&board){requestRender();guardSoon(200)}});
 function setZoomAt(z,sx,sy){const v=V(),w=toWorld(sx,sy);v.z=clamp(z,.03,10);v.x=w.x-sx/v.z;v.y=w.y-sy/v.z;requestRender();scheduleSave(false)}
 function fitContent(){const v=V();if(isPaged()){const i=curPage(),r=pageRect(i);if(board.meta.layout==='single'){goPage(i);return}
@@ -1151,7 +1152,7 @@ function setQuick(i){const c=S.quick[i];if(!c)return;S.pen.color=c;if(S.tool!=='
 function bumpSize(d){const P=S.tool==='hl'?S.hl:S.tool==='eraser'?S.eraser:S.tool==='pen'?S.pen:null;if(!P||P.size==null)return;const lo=S.tool==='hl'?6:1,hi=S.tool==='hl'?48:S.tool==='eraser'?120:24,st=P.size<4?.5:1;
  P.size=clamp(Math.round((P.size+d*st)*2)/2,lo,hi);saveSettings();toast(t('size')+': '+P.size,900);if(!$('#opts').hidden)openOpts()}
 function supportInfo(){const l=LS.get('errs',[]),f=n=>new Date(n).toLocaleString('en-GB');
- return[APP_V+' · '+navigator.userAgent.replace(/^Mozilla\/5.0 /,'').slice(0,110),'screen '+Math.round(W)+'×'+Math.round(H)+' @'+DPR+' canvas '+cv.width+'×'+cv.height+(lowMem?' cap '+dprCap:'')+(isLost()?' LOST':''),
+ return[APP_V+' · '+navigator.userAgent.replace(/^Mozilla\/5.0 /,'').slice(0,110),'screen '+Math.round(W)+'×'+Math.round(H)+' @'+DPR+' canvas '+cv.width+'×'+cv.height+(lowMem?' cap '+dprCap:'')+(softCanvas?' cpu':' gpu')+(isLost()?' LOST':''),
   'objs '+(board?board.objs.length:0)+' imgs '+(board?board.objs.filter(o=>o.t==='image').length:0)+' bmp '+bmp.size+' patches '+patches.size,
   ...(l.length?l.slice().reverse().map(e=>f(e.t)+' ['+e.v+'] '+e.w+': '+e.m):[t('noErrors')])].join('\n')}
 function supportModal(){const pre=document.createElement('pre');pre.className='sup';pre.textContent=supportInfo();
