@@ -150,6 +150,11 @@ select.sel{height:38px;border-radius:10px;border:1px solid var(--line);backgroun
 
 #sel{position:absolute;border:1.5px dashed var(--accent);border-radius:6px;z-index:4;cursor:move;touch-action:none;background:rgba(42,70,196,.04)}
 #selWidth{position:absolute;width:12px;height:30px;right:-8px;top:50%;margin-top:-15px;border-radius:6px;background:var(--surface);border:2px solid var(--accent);cursor:ew-resize;touch-action:none}
+#selRot{position:absolute;width:22px;height:22px;left:calc(50% - 11px);top:-40px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);cursor:grab;touch-action:none;display:grid;place-items:center}
+#selRot::before{content:"";position:absolute;left:50%;top:20px;width:1.5px;height:17px;background:var(--accent);transform:translateX(-50%)}
+#selRot::after{content:"";width:8px;height:8px;border:1.6px solid var(--accent);border-radius:50%;border-top-color:transparent}
+#selRot:active{cursor:grabbing}
+#selAng{position:absolute;left:50%;top:-74px;transform:translateX(-50%);background:var(--fg);color:var(--bg);font-size:12px;padding:3px 8px;border-radius:8px;font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}
 #selHandle{position:absolute;width:22px;height:22px;right:-12px;bottom:-12px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);cursor:nwse-resize;touch-action:none}
 #selBar{position:absolute;z-index:6;display:flex;gap:2px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
 #selBar .iconbtn{width:38px;height:38px}
@@ -331,7 +336,7 @@ svg.mini{width:14px;height:14px;vertical-align:-2px}
       <canvas id="board"></canvas>
       <canvas id="live"></canvas>
       <canvas id="tip"></canvas>
-      <div id="sel" hidden><div id="selWidth" hidden></div><div id="selHandle"></div></div>
+      <div id="sel" hidden><div id="selWidth" hidden></div><div id="selHandle"></div><div id="selRot"></div><div id="selAng" hidden></div></div>
       <div id="selBar" hidden></div>
       <div id="selColors" hidden></div>
       <textarea id="textEd" hidden dir="auto" spellcheck="false"></textarea>
@@ -371,7 +376,7 @@ laserHint:'للشرح والعرض: يختفي الأثر تلقائياً.',
 insImage:'صورة',insPdf:'ملف PDF',insSticky:'ملاحظة لاصقة',
 paper:'الورقة',blank:'فارغة',lines:'مسطّرة',grid:'مربعات',dots:'نقاط',paperColor:'لون الورق',white:'أبيض',warm:'دافئ',dark:'داكن',
 exportPng:'تصدير صورة PNG',exportPdf:'تصدير PDF',print:'طباعة',prWhat:'وش تبي تطبع؟',prAll:'الدفتر كامل',prPdf:'صفحات PDF فقط',prView:'الجزء الظاهر على الشاشة',prReady:{one:'جاهز: صفحة واحدة',two:'جاهز: صفحتين',few:'جاهز: {n} صفحات',many:'جاهز: {n} صفحة',other:'جاهز: {n} صفحة'},prPdfBtn:'حفظ PDF / مشاركة',prHint:'اضغط «طباعة» تفتح نافذة الطباعة، أو احفظه PDF.',prHintMobile:'أوضح طباعة: اضغط «حفظ PDF / مشاركة» واختر «طباعة» من قائمة المشاركة، الخط يطلع حاد مثل الأصل.',backup:'حفظ نسخة احتياطية',penOnly:'الكتابة بالقلم فقط (تجاهل كف اليد)',penOnlyHint:'يتفعل تلقائياً أول ما تكتب بالقلم. الأصابع تحرّك وتكبّر.',
-langName:'English',delete:'حذف',duplicate:'نسخ',front:'للأمام',toBack:'للخلف',edit:'تعديل',recolor:'تغيير اللون',
+langName:'English',delete:'حذف',duplicate:'نسخ',front:'للأمام',toBack:'للخلف',rotate:'تدوير',edit:'تعديل',recolor:'تغيير اللون',
 rename:'إعادة تسمية',renameTitle:'اسم الدفتر',deleteTitle:'حذف الدفتر؟',deleteBody:'سيُحذف "{n}" نهائياً من هذا الجهاز.',cancel:'إلغاء',create:'إنشاء',save:'حفظ',
 newTitle:'دفتر جديد',nameLbl:'الاسم',defaultName:'دفتر جديد',
 pdfLoading:'جاري تجهيز الصفحة {a} من {b}',pdfFail:'تعذّر فتح ملف PDF',imgFail:'تعذّر فتح الصورة',saved:'تم التصدير',backupReady:'الملف جاهز',shareSave:'حفظ / مشاركة',dlBtn:'تنزيل الملف',dlLink:'أو اضغط هنا لتنزيل الملف مباشرة',dlHint:'على الآيباد اختر «حفظ في الملفات» من القائمة اللي تظهر.',exportFail:'تعذّر التصدير هنا',
@@ -394,7 +399,7 @@ laserHint:'For explaining: the trail fades by itself.',
 insImage:'Image',insPdf:'PDF file',insSticky:'Sticky note',
 paper:'Paper',blank:'Blank',lines:'Lined',grid:'Grid',dots:'Dots',paperColor:'Paper color',white:'White',warm:'Warm',dark:'Dark',
 exportPng:'Export PNG image',exportPdf:'Export PDF',print:'Print',prWhat:'What to print',prAll:'Whole notebook',prPdf:'PDF pages only',prView:'What is on screen',prReady:{one:'Ready: {n} page',other:'Ready: {n} pages'},prPdfBtn:'Save PDF / Share',prHint:'Tap Print to open the print dialog, or save it as a PDF.',prHintMobile:'Sharpest print: tap Save PDF / Share and choose Print from the share sheet. Ink stays crisp like the original.',backup:'Save backup',penOnly:'Pen only (palm rejection)',penOnlyHint:'Turns on by itself once you write with a stylus. Fingers pan and zoom.',
-langName:'العربية',delete:'Delete',duplicate:'Duplicate',front:'Bring forward',toBack:'Send back',edit:'Edit',recolor:'Color',
+langName:'العربية',delete:'Delete',duplicate:'Duplicate',front:'Bring forward',toBack:'Send back',rotate:'Rotate',edit:'Edit',recolor:'Color',
 rename:'Rename',renameTitle:'Notebook name',deleteTitle:'Delete notebook?',deleteBody:'"{n}" will be removed from this device for good.',cancel:'Cancel',create:'Create',save:'Save',
 newTitle:'New notebook',nameLbl:'Name',defaultName:'New notebook',
 pdfLoading:'Preparing page {a} of {b}',pdfFail:'Could not open this PDF',imgFail:'Could not open the image',saved:'Exported',backupReady:'File ready',shareSave:'Save / Share',dlBtn:'Download file',dlLink:'Or tap here to download directly',dlHint:'On iPad choose “Save to Files” from the sheet that appears.',exportFail:'Export is not available here',
@@ -501,6 +506,12 @@ function translate(o,dx,dy){const n={...o};
  if(o.t==='stroke'){n.pts=o.pts.slice();for(let i=0;i<n.pts.length;i+=3){n.pts[i]+=dx;n.pts[i+1]+=dy}}
  else if(o.t==='shape'&&o.pts){n.pts=o.pts.map((v,i)=>v+(i%2?dy:dx))}
  else{n.x=o.x+dx;n.y=o.y+dy}return n}
+function rotObj(o,cx,cy,a){if(!a)return o;const c=Math.cos(a),sn=Math.sin(a),R=(x,y)=>[cx+(x-cx)*c-(y-cy)*sn,cy+(x-cx)*sn+(y-cy)*c];const n={...o};
+ if(o.t==='stroke'){n.pts=o.pts.slice();for(let i=0;i<n.pts.length;i+=3){const[x,y]=R(o.pts[i],o.pts[i+1]);n.pts[i]=x;n.pts[i+1]=y}}
+ else if(o.t==='shape'&&o.pts){n.pts=o.pts.slice();for(let i=0;i<n.pts.length;i+=2){const[x,y]=R(o.pts[i],o.pts[i+1]);n.pts[i]=x;n.pts[i+1]=y}}
+ else{const h=o.h!=null?o.h:0,[x,y]=R(o.x+o.w/2,o.y+h/2);n.x=x-o.w/2;n.y=y-h/2}   // boxes (images, text, rectangles) keep their orientation and orbit with the group
+ return n}
+function snapAng(a){const st=Math.PI/12,r=Math.round(a/st)*st;return Math.abs(a-r)<.06?r:a}
 function scaleObj(o,ox,oy,s){const n={...o};
  if(o.t==='stroke'){n.pts=o.pts.slice();for(let i=0;i<n.pts.length;i+=3){n.pts[i]=ox+(o.pts[i]-ox)*s;n.pts[i+1]=oy+(o.pts[i+1]-oy)*s}n.size=o.size*s}
  else if(o.t==='shape'){n.size=o.size*s;if(o.pts)n.pts=o.pts.map((v,i)=>i%2?oy+(v-oy)*s:ox+(v-ox)*s);else{n.x=ox+(o.x-ox)*s;n.y=oy+(o.y-oy)*s;n.w=o.w*s;n.h=o.h*s}}
@@ -636,7 +647,7 @@ function drawPartial(c,W,H,v,dpr,box){const m=3/v.z;let x0=box.x-m,y0=box.y-m,x1
 /* ================= canvas & camera ================= */
 let softCanvas=!!LS.get('softCanvas',false);const ctxOpt=()=>softCanvas?{willReadFrequently:true}:{};
 const stage=$('#stage');let cv=$('#board'),lv=$('#live'),tp=$('#tip'),ctx=cv.getContext('2d',ctxOpt()),lctx=lv.getContext('2d',ctxOpt()),tctx=tp.getContext('2d',ctxOpt());
-const APP_V='v33';
+const APP_V='v34';
 function logErr(where,e){try{const l=LS.get('errs',[]);l.push({t:Date.now(),w:where,m:String((e&&(e.name?e.name+': ':'')+(e.message||''))||e).slice(0,180),v:APP_V});LS.set('errs',l.slice(-10))}catch(_){}console.error(where,e)}
 window.addEventListener('error',e=>logErr('error',e.error||e.message));window.addEventListener('unhandledrejection',e=>logErr('promise',e.reason));
 let W=0,H=0,DPR=1,stageRect={left:0,top:0},lowMem=false,dprCap=2,lostFixT=0,lostTries=0;const DPR_STEPS=[2,1.5,1.25,1,.75];
@@ -934,22 +945,26 @@ function reorder(front){const before=board.objs.map(o=>o.id),s=new Set(sel);cons
 function showSelColors(){selColors.innerHTML='';const cols=[...PEN_COLORS,...HL_COLORS.slice(0,3)];cols.forEach(c=>{const b=document.createElement('button');b.className='sw';b.style.background=c;b.setAttribute('aria-label',c);b.onclick=()=>{const before=selObjs();const after=before.map(o=>o.t==='image'?o:o.t==='tape'?{...o,color:c}:{...o,color:c});modObjs(before,after);selColors.hidden=true};selColors.appendChild(b)});selColors.hidden=false;updateSelUI()}
 function updateSelUI(){if(!board||!sel.length){selEl.hidden=true;selBar.hidden=true;selColors.hidden=true;return}const bb=unionBox(selObjs());if(!bb){sel=[];selEl.hidden=true;selBar.hidden=true;return}
  const v=V(),x=(bb.x-v.x)*v.z-6,y=(bb.y-v.y)*v.z-6,w=bb.w*v.z+12,h=bb.h*v.z+12;
- Object.assign(selEl.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});selEl.hidden=false;{const so=selObjs();$('#selWidth').hidden=!(so.length===1&&so[0].t==='text')}selBar.hidden=false;
- const bw=selBar.offsetWidth||220,bh=selBar.offsetHeight||48;let bx=clamp(x+w/2-bw/2,8,W-bw-8),by=y-bh-10;if(by<8)by=Math.min(H-bh-90,y+h+14);
+ Object.assign(selEl.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});selEl.hidden=false;{const so=selObjs();$('#selWidth').hidden=!(so.length===1&&so[0].t==='text');$('#selRot').hidden=so.length===1&&!(so[0].t==='stroke'||(so[0].t==='shape'&&so[0].pts))}selBar.hidden=false;
+ const bw=selBar.offsetWidth||220,bh=selBar.offsetHeight||48;let bx=clamp(x+w/2-bw/2,8,W-bw-8),by=y-bh-($('#selRot').hidden?10:56);if(by<8)by=Math.min(H-bh-90,y+h+14);
  selBar.style.left=bx+'px';selBar.style.top=by+'px';if(!selColors.hidden){const cw=selColors.offsetWidth||300;selColors.style.left=clamp(x+w/2-cw/2,8,W-cw-8)+'px';selColors.style.top=(by+bh+8>y&&by<y?by-56:by+bh+8)+'px'}}
 let selDrag=null;
 const selT=new Map();
 selEl.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();stageRect=stage.getBoundingClientRect();try{selEl.setPointerCapture(e.pointerId)}catch(_){}const p=sp(e);
- if(e.pointerType==='touch'){selT.set(e.pointerId,p);if(selT.size>=2){const[a,b]=[...selT.values()];const base=selObjs();selDrag={mode:'pinch',orig:selDrag?selDrag.orig:base,base,m0:toWorld((a.x+b.x)/2,(a.y+b.y)/2),d0:Math.hypot(a.x-b.x,a.y-b.y)||1,moved:true,cur:base};selColors.hidden=true;return}}
- const orig=selObjs();selDrag={mode:e.target.id==='selHandle'?'scale':e.target.id==='selWidth'?'width':'move',start:toWorld(p.x,p.y),orig,bb:unionBox(orig),moved:false};selColors.hidden=true});
+ if(e.pointerType==='touch'){selT.set(e.pointerId,p);if(selT.size>=2){const[a,b]=[...selT.values()];const base=selObjs();selDrag={mode:'pinch',orig:selDrag?selDrag.orig:base,base,m0:toWorld((a.x+b.x)/2,(a.y+b.y)/2),d0:Math.hypot(a.x-b.x,a.y-b.y)||1,a0:Math.atan2(b.y-a.y,b.x-a.x),rotOn:false,moved:true,cur:base};selColors.hidden=true;return}}
+ const orig=selObjs();selDrag={mode:e.target.id==='selHandle'?'scale':e.target.id==='selWidth'?'width':e.target.id==='selRot'?'rotate':'move',start:toWorld(p.x,p.y),orig,bb:unionBox(orig),moved:false};
+ if(selDrag.mode==='rotate'){const b=selDrag.bb;selDrag.c={x:b.x+b.w/2,y:b.y+b.h/2};selDrag.a0=Math.atan2(selDrag.start.y-selDrag.c.y,selDrag.start.x-selDrag.c.x)}selColors.hidden=true});
 selEl.addEventListener('pointermove',e=>{if(!selDrag)return;const p=sp(e),w=toWorld(p.x,p.y),d=selDrag;let next;
  if(e.pointerType==='touch'&&selT.has(e.pointerId))selT.set(e.pointerId,p);
- if(d.mode==='pinch'){const pts=[...selT.values()];if(pts.length<2)return;const[a,b]=pts,m1=toWorld((a.x+b.x)/2,(a.y+b.y)/2),s=clamp(Math.hypot(a.x-b.x,a.y-b.y)/d.d0,.05,20);next=d.base.map(o=>translate(scaleObj(o,d.m0.x,d.m0.y,s),m1.x-d.m0.x,m1.y-d.m0.y))}
+ if(d.mode==='pinch'){const pts=[...selT.values()];if(pts.length<2)return;const[a,b]=pts,m1=toWorld((a.x+b.x)/2,(a.y+b.y)/2),s=clamp(Math.hypot(a.x-b.x,a.y-b.y)/d.d0,.05,20);let ra=Math.atan2(b.y-a.y,b.x-a.x)-d.a0;ra=Math.atan2(Math.sin(ra),Math.cos(ra));if(!d.rotOn&&Math.abs(ra)>.17)d.rotOn=true;ra=d.rotOn?snapAng(ra):0;showAng(ra);
+  next=d.base.map(o=>translate(scaleObj(rotObj(o,d.m0.x,d.m0.y,ra),d.m0.x,d.m0.y,s),m1.x-d.m0.x,m1.y-d.m0.y))}
+ else if(d.mode==='rotate'){let ra=Math.atan2(w.y-d.c.y,w.x-d.c.x)-d.a0;ra=snapAng(Math.atan2(Math.sin(ra),Math.cos(ra)));d.moved=true;showAng(ra);next=d.orig.map(o=>rotObj(o,d.c.x,d.c.y,ra))}
  else if(d.mode==='width'){const o=d.orig[0];next=[{...o,w:Math.max(60/V().z,w.x-o.x)}];d.moved=true}
  else if(d.mode==='move'){const dx=w.x-d.start.x,dy=w.y-d.start.y;if(Math.hypot(dx,dy)*V().z>2)d.moved=true;next=d.orig.map(o=>translate(o,dx,dy))}
  else{const s=Math.max(.05,((w.x-d.bb.x)/d.bb.w+(w.y-d.bb.y)/d.bb.h)/2);d.moved=true;next=d.orig.map(o=>scaleObj(o,d.bb.x,d.bb.y,s))}
  const m=new Map(next.map(o=>[o.id,o]));board.objs=board.objs.map(o=>m.get(o.id)||o);d.cur=next;requestRender()});
-const endSelDrag=e=>{if(e&&e.pointerType==='touch')selT.delete(e.pointerId);if(!selDrag)return;const d=selDrag;selDrag=null;if(d.moved&&d.cur){pushOp({k:'mod',before:d.orig,after:d.cur})}};
+function showAng(a){const el=$('#selAng');if(!a){el.hidden=true;return}let d=Math.round(a*180/Math.PI);el.textContent=(d>0?'+':'')+d+'°';el.hidden=false}
+const endSelDrag=e=>{if(e&&e.pointerType==='touch')selT.delete(e.pointerId);$('#selAng').hidden=true;if(!selDrag)return;const d=selDrag;selDrag=null;if(d.moved&&d.cur){pushOp({k:'mod',before:d.orig,after:d.cur})}};
 selEl.addEventListener('pointerup',endSelDrag);selEl.addEventListener('pointercancel',endSelDrag);
 
 /* ================= text editing ================= */
